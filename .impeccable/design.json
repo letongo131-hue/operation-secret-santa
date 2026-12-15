@@ -1,0 +1,322 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-15T08:51:44.952734+00:00",
+  "title": "Design System: Operation Secret Santa",
+  "extensions": {
+    "colorMeta": {
+      "felt-red": {
+        "role": "felt-red",
+        "displayName": "Felt Red",
+        "canonical": "#a81c2b",
+        "tonalRamp": [
+          "#32080d",
+          "#540e16",
+          "#76141e",
+          "#941926",
+          "#a81c2b",
+          "#c66b75",
+          "#e1b0b5",
+          "#f5e4e6"
+        ]
+      },
+      "felt-red-deep": {
+        "role": "felt-red-deep",
+        "displayName": "Felt Red Deep",
+        "canonical": "#7d101d",
+        "tonalRamp": [
+          "#260509",
+          "#3e080e",
+          "#580b14",
+          "#6e0e1a",
+          "#7d101d",
+          "#aa646c",
+          "#d2abb0",
+          "#efe2e4"
+        ]
+      },
+      "felt-red-shadow": {
+        "role": "felt-red-shadow",
+        "displayName": "Felt Red Shadow",
+        "canonical": "#5e0c16",
+        "tonalRamp": [
+          "#1c0407",
+          "#2f060b",
+          "#42080f",
+          "#530b13",
+          "#5e0c16",
+          "#966168",
+          "#c7aaad",
+          "#ece2e3"
+        ]
+      },
+      "felt-green": {
+        "role": "felt-green",
+        "displayName": "Felt Green",
+        "canonical": "#0f4a3c",
+        "tonalRamp": [
+          "#041612",
+          "#08251e",
+          "#0a342a",
+          "#0d4135",
+          "#0f4a3c",
+          "#638980",
+          "#abc0bb",
+          "#e2e9e8"
+        ]
+      },
+      "felt-green-deep": {
+        "role": "felt-green-deep",
+        "displayName": "Felt Green Deep",
+        "canonical": "#0b3a2f",
+        "tonalRamp": [
+          "#03110e",
+          "#061d18",
+          "#082921",
+          "#0a3329",
+          "#0b3a2f",
+          "#607f78",
+          "#aabab6",
+          "#e2e7e6"
+        ]
+      },
+      "thread-gold": {
+        "role": "thread-gold",
+        "displayName": "Thread Gold",
+        "canonical": "#ffc94a",
+        "tonalRamp": [
+          "#4c3c16",
+          "#806425",
+          "#b28d34",
+          "#e0b141",
+          "#ffc94a",
+          "#ffdc89",
+          "#ffecc0",
+          "#fff9e9"
+        ]
+      },
+      "warm-white": {
+        "role": "warm-white",
+        "displayName": "Warm White",
+        "canonical": "#fffaf2",
+        "tonalRamp": [
+          "#4c4b49",
+          "#807d79",
+          "#b2afa9",
+          "#e0dcd5",
+          "#fffaf2",
+          "#fffcf7",
+          "#fffdfa",
+          "#fffefd"
+        ]
+      },
+      "ink": {
+        "role": "ink",
+        "displayName": "Ink",
+        "canonical": "#34110f",
+        "tonalRamp": [
+          "#100504",
+          "#1a0808",
+          "#240c0a",
+          "#2e0f0d",
+          "#34110f",
+          "#7b6463",
+          "#b8acab",
+          "#e7e2e2"
+        ]
+      },
+      "blush": {
+        "role": "blush",
+        "displayName": "Blush",
+        "canonical": "#f6d9d3",
+        "tonalRamp": [
+          "#4a413f",
+          "#7b6c6a",
+          "#ac9894",
+          "#d8bfba",
+          "#f6d9d3",
+          "#f9e6e2",
+          "#fcf2f0",
+          "#fefafa"
+        ]
+      },
+      "mint": {
+        "role": "mint",
+        "displayName": "Mint",
+        "canonical": "#d6e7e1",
+        "tonalRamp": [
+          "#404544",
+          "#6b7470",
+          "#96a29e",
+          "#bccbc6",
+          "#d6e7e1",
+          "#e4efec",
+          "#f1f7f4",
+          "#fafcfb"
+        ]
+      },
+      "cocoa": {
+        "role": "cocoa",
+        "displayName": "Cocoa",
+        "canonical": "#7b5753",
+        "tonalRamp": [
+          "#251a19",
+          "#3e2c2a",
+          "#563d3a",
+          "#6c4d49",
+          "#7b5753",
+          "#a9928f",
+          "#d1c4c3",
+          "#efebea"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Screen titles and the current player."
+      },
+      "stage-name": {
+        "displayName": "Stage name",
+        "purpose": "The revealed Santa and the spinning first player."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Buttons, card headings, codenames on phones."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Instructions and rules."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Host bar tools, hints, name chips."
+      }
+    },
+    "shadows": [
+      {
+        "name": "button-drop",
+        "value": "0 5px 0 #5e0c16",
+        "purpose": "Gold buttons."
+      },
+      {
+        "name": "shirt-button",
+        "value": "0 5px 0 #0004, inset 0 4px 0 #fff7",
+        "purpose": "Board buttons."
+      },
+      {
+        "name": "dialog",
+        "value": "0 20px 60px #0008",
+        "purpose": "Modal dialogs."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(.2,.8,.3,1)",
+        "purpose": "Pops, drops and flips."
+      },
+      {
+        "name": "sway",
+        "value": "3.2s ease-in-out infinite alternate",
+        "purpose": "Hanging characters."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "short",
+        "value": "max-height: 640px"
+      },
+      {
+        "name": "phone-wide",
+        "value": "min-width: 600px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Gold Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one primary action on each screen.",
+      "html": "<button class=\"ds-go\">Chọn ngẫu nhiên</button>",
+      "css": ":host{--red:#a81c2b;--deep:#7d101d;--deeper:#5e0c16;--green:#0f4a3c;--gold:#ffc94a;--white:#fffaf2;--ink:#34110f}.ds-go{min-height:60px;padding:10px 30px;border:0;border-radius:14px;background:var(--gold);color:var(--ink);font:800 22px/1.1 'Baloo 2',sans-serif;box-shadow:0 5px 0 var(--deeper);cursor:pointer;transition:transform .12s,box-shadow .12s}.ds-go:hover{transform:translateY(-2px);box-shadow:0 7px 0 var(--deeper)}.ds-go:active{transform:translateY(3px);box-shadow:0 2px 0 var(--deeper)}.ds-go:focus-visible{outline:3px solid var(--gold);outline-offset:3px}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Supporting actions such as importing the list.",
+      "html": "<button class=\"ds-btn\">Nhập lại danh sách</button>",
+      "css": ":host{--red:#a81c2b;--deep:#7d101d;--deeper:#5e0c16;--green:#0f4a3c;--gold:#ffc94a;--white:#fffaf2;--ink:#34110f}.ds-btn{min-height:46px;padding:8px 18px;border:0;border-radius:12px;background:var(--deep);color:var(--white);font:600 17px/1.4 'Be Vietnam Pro',sans-serif;cursor:pointer}.ds-btn:hover{background:var(--deeper)}.ds-btn:focus-visible{outline:3px solid var(--gold);outline-offset:3px}"
+    },
+    {
+      "name": "Felt Card",
+      "kind": "card",
+      "refersTo": "felt-card",
+      "description": "Green felt card with an inner dashed stitch.",
+      "html": "<div class=\"ds-card\"><h3>Điệp viên Cuộn Chỉ Bí Ẩn</h3></div>",
+      "css": ":host{--red:#a81c2b;--deep:#7d101d;--deeper:#5e0c16;--green:#0f4a3c;--gold:#ffc94a;--white:#fffaf2;--ink:#34110f}.ds-card{background:var(--green);color:var(--white);border-radius:16px;padding:26px;outline:2px dashed #fffaf266;outline-offset:-10px;font:800 28px/1.1 'Baloo 2',sans-serif}.ds-card h3{margin:0;font:inherit}"
+    },
+    {
+      "name": "Shirt Button",
+      "kind": "custom",
+      "description": "A gift number on the board.",
+      "html": "<button class=\"ds-sb\">12</button>",
+      "css": ":host{--red:#a81c2b;--deep:#7d101d;--deeper:#5e0c16;--green:#0f4a3c;--gold:#ffc94a;--white:#fffaf2;--ink:#34110f}.ds-sb{width:90px;height:90px;border:0;border-radius:50%;color:var(--ink);font:800 32px/1 'Baloo 2',sans-serif;background:radial-gradient(circle,#0000 58%,#00000030 59% 62%,#0000 63%),#7cc6e8;box-shadow:0 5px 0 #0004,inset 0 4px 0 #fff7;cursor:pointer;transition:transform .18s}.ds-sb:hover{transform:translateY(-4px) rotate(-8deg)}.ds-sb:focus-visible{outline:3px solid var(--gold);outline-offset:3px}"
+    },
+    {
+      "name": "Emoji Tile",
+      "kind": "custom",
+      "refersTo": "emoji-tile",
+      "description": "One of a Santa's three clues.",
+      "html": "<span class=\"ds-em\">🧋</span>",
+      "css": ":host{--red:#a81c2b;--deep:#7d101d;--deeper:#5e0c16;--green:#0f4a3c;--gold:#ffc94a;--white:#fffaf2;--ink:#34110f}.ds-em{display:inline-grid;place-items:center;width:110px;height:110px;border-radius:22px;background:var(--white);font-size:64px;line-height:1}"
+    },
+    {
+      "name": "Text Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Name field on the phone page.",
+      "html": "<input class=\"ds-in\" placeholder=\"Ví dụ: Lan Anh\">",
+      "css": ":host{--red:#a81c2b;--deep:#7d101d;--deeper:#5e0c16;--green:#0f4a3c;--gold:#ffc94a;--white:#fffaf2;--ink:#34110f}.ds-in{width:280px;padding:14px 16px;border:2px solid transparent;border-radius:12px;background:var(--white);color:var(--ink);font:400 17px 'Be Vietnam Pro',sans-serif}.ds-in::placeholder{color:#7b5753}.ds-in:focus-visible{outline:3px solid var(--gold);outline-offset:2px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Felt Workshop Stage",
+    "overview": "Everything is cut from felt and stitched with gold thread in Santa's sewing room: a red felt ground, green felt cards with a dashed stitch running inside their edge, and a gold thread line from which eight smiling sewing notions hang (button, spool, mitten, beanie, yarn ball, tape measure, bow, sock). It is a toy-like party, never a workplace: no talk of work, targets or productivity.\n\nEach screen is a stage with one huge readable thing (a name, a board of shirt buttons, three emojis, a countdown) and one gold button. The projector screens are read from the back of a room; the phone page is read with one thumb minutes before the party.",
+    "keyCharacteristics": [
+      "Flat felt fields that reach the screen edges; colour carries regions, not accents.",
+      "Rounded, chunky display type (Baloo 2) over a Vietnamese-first text face (Be Vietnam Pro).",
+      "Dashed stitching as the only outline vocabulary.",
+      "One primary gold action per screen."
+    ],
+    "rules": [
+      {
+        "name": "The Tinted Secondary Rule",
+        "body": "Secondary text on red is Blush and on green is Mint; never grey.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Gold Rule",
+        "body": "Gold marks the single primary action and the words that matter; a screen with two gold buttons is only allowed for the paired answer (Đoán đúng is gold, Chưa đúng is warm white).",
+        "section": "colors"
+      },
+      {
+        "name": "The Stitch Not Border Rule",
+        "body": "Cards are outlined by a 2px dashed warm-white stitch inset 9 to 10px, never by a solid border.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** keep one gold primary action per screen and focus it when the screen changes.",
+      "**Do** escape every name and emoji before it enters HTML.",
+      "**Do** keep codenames and emojis off the start screen; it may be on the projector.",
+      "**Do** respect prefers-reduced-motion: swaying, flips and pops switch off."
+    ],
+    "donts": [
+      "**Don't** use emoji as interface icons; emojis are the players' clues only.",
+      "**Don't** load fonts or sounds from the internet in the event app; fonts are bundled, sounds are Web Audio.",
+      "**Don't** introduce grey text, solid borders on cards, gradients or glass."
+    ]
+  }
+}

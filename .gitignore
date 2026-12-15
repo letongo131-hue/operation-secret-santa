@@ -1,0 +1,9 @@
+data/players.csv
+data/state.json
+data/*.tmp
+__pycache__/
+.impeccable/review/
+*.zip
+.claude/settings.local.json
+.impeccable/config.local.json
+.impeccable/hook.cache.json
