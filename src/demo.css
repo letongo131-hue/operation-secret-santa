@@ -1,0 +1,44 @@
+/* Demo page: guest.css plus the guide panel and a phone-sized practice game. */
+.banner{position:sticky;top:0;z-index:5;background:var(--green);color:var(--white);text-align:center;font-weight:700;font-size:.9375rem;padding:8px 16px;box-shadow:0 2px 0 var(--green-2)}
+.banner span{color:var(--gold)}
+.guide{background:var(--white);color:var(--ink);border-radius:16px;padding:16px 18px 18px;margin-bottom:22px;box-shadow:0 4px 0 var(--deeper)}
+.guide .dots{display:flex;gap:6px;margin-bottom:10px}
+.guide .dots i{flex:1;height:6px;border-radius:3px;background:#34110f22}
+.guide .dots i.on{background:var(--red)}
+.guide .stepno{font-weight:700;color:var(--red);font-size:.9375rem}
+.guide h2{font-size:1.5rem;margin:2px 0 6px}
+.guide p{line-height:1.5}
+.guide b{color:var(--red)}
+.scene{display:flex;justify-content:center;align-items:center;gap:22px;padding:26px 0 6px}
+.scene .gift{width:132px}
+.scene .qrpic{width:112px;box-shadow:0 4px 0 var(--deeper);border-radius:14px}
+@media (prefers-reduced-motion:no-preference){.scene .gift{animation:bob 2.4s ease-in-out infinite alternate}}
+@keyframes bob{to{transform:translateY(-6px) rotate(-3deg)}}
+.gold{color:var(--gold)}
+.big{font-size:2.25rem}
+.mini-turn p{color:var(--soft);font-weight:600}
+.mini-turn h2{font-size:2.25rem}
+.mini-board{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:20px auto 4px;max-width:330px}
+.mini-board>*{aspect-ratio:1;border-radius:50%;display:grid;place-items:center}
+.mini-board button{color:var(--ink);font:800 2rem/1 'Baloo 2',sans-serif;background:radial-gradient(circle,#0000 58%,#00000030 59% 62%,#0000 63%),var(--b);box-shadow:0 5px 0 #0004,inset 0 4px 0 #fff7;transition:transform .18s var(--ease)}
+.mini-board button:active{transform:translateY(3px)}
+.mini-board i{outline:3px dashed #fffaf23d;outline-offset:-3px}
+.em.hide span{background:transparent;outline:3px dashed #fffaf28c;outline-offset:-3px;color:#fffaf2b3;font:800 2.25rem/1 'Baloo 2',sans-serif}
+.timer{display:flex;align-items:center;gap:12px;margin-top:16px}
+.timer #sec{font:800 2.5rem/1 'Baloo 2',sans-serif;font-variant-numeric:tabular-nums;min-width:2ch;text-align:right}
+.pips{flex:1;display:flex;gap:5px}
+.pips i{flex:1;height:10px;border-radius:5px;background:var(--gold)}
+.pips i.x{background:#fffaf22b}
+.elf{position:fixed;inset:0;z-index:20;background:var(--green);display:grid;place-items:center;text-align:center;padding:24px;overflow:auto}
+.elf>div{display:flex;flex-direction:column;align-items:center;gap:12px;max-width:420px}
+.elf svg{width:180px}
+@media (prefers-reduced-motion:no-preference){.elf svg{animation:wobble .5s ease-in-out infinite alternate}}
+@keyframes wobble{from{rotate:-7deg}to{rotate:7deg}}
+.elf .swap{font:800 3.5rem/1 'Baloo 2',sans-serif;display:flex;align-items:center;gap:14px}
+.elf .swap s{opacity:.5}
+.elf .swap svg.i{width:40px;height:40px;color:var(--gold)}
+.elf p{color:var(--mint)}
+.recap{list-style:none;margin:0;padding:0;display:grid;gap:12px;counter-reset:r}
+.recap li{position:relative;background:var(--green);border-radius:14px;padding:14px 16px 14px 58px;color:var(--mint);counter-increment:r}
+.recap li::before{content:counter(r);position:absolute;left:14px;top:14px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:var(--gold);color:var(--ink);font:800 1.125rem/1 'Baloo 2',sans-serif}
+.recap b{display:block;color:var(--white);font-size:1.0625rem}

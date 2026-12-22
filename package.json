@@ -1,0 +1,19 @@
+{
+  "name": "operation-secret-santa",
+  "version": "1.0.0",
+  "description": "A Christmas gift game for about 50 people, in Vietnamese. One online app (Google Apps Script + a Google Sheet) with three pages:",
+  "main": "build.js",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "pg": "^8.23.1"
+  }
+}
