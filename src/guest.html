@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<title>Operation Secret Santa</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
+<style>
+/*@include guest.css*/
+</style></head><body>
+<main id="app"></main>
+<script>
+/*@include game.js*/
+/*@include shared.js*/
+/*@include guest-ui.js*/
+GuestUI({
+  find: function (name) { return srv("timTen", name); },
+  confirm: function (name, emojis) { return srv("xacNhan", name, emojis); }
+}, { root: document.getElementById("app"), storeKey: "oss-xac-nhan" });
+</script></body></html>

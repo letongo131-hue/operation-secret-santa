@@ -8,13 +8,14 @@ web
 
 ## Stack
 
-Part A: one Google Apps Script file (`registration/Code.gs`) serving an HTML page, data in a Google Sheet. Part B: Python 3.10+ standard library server bound to 127.0.0.1, plain HTML/CSS/JS, no packages. Event laptop is Windows. (From handoff.md, confirmed by the owner.)
+One Google Apps Script web app bound to a Google Sheet (tabs DanhSach, DangKy, hidden TranCo), deployed as execute-as-owner, access Anyone. Three pages from one deployment: sign-up (`/exec`), MC screen (`?v=mc`, password in the script property MAT_KHAU_MC), demo (`?v=demo`). Source in `src/`, built into `dist/Code.gs` by `node build.js`. Online only (changed 2026-12-22 at the owner's request; the earlier offline Python event app was removed).
 
 ## Users
 
-- **Guests (about 50, staff at a garment company):** open the registration page on their own phone from a QR code shortly before the party, sign up in under a minute, and keep their codename secret.
-- **MC/host:** runs the event app on a Windows laptop connected to a projector, clicking the buttons themselves while reading the rules aloud to the room.
+- **Guests (about 46 people on the organiser's list, staff at a garment company):** from 8:00 they put their gift on the shared table, scan the QR code there, type their full name, and confirm taking part with their suggested 3 emojis or their own.
+- **MC/host:** has the MC password; runs the MC screen on a laptop connected to a projector, clicking the buttons while reading the rules aloud. The game starts at 12:30.
 - **The room:** everyone watches the projector; anything on screen is public.
+- **Anyone curious beforehand:** opens the demo page to try the whole flow with a Vietnamese step-by-step guide.
 
 ## Product Purpose
 
@@ -26,17 +27,18 @@ The codename and emojis come from each guest at sign-up, so clues are personal. 
 
 ## Operating Context
 
-- Registration happens right before the event, on phones, often on mobile data, with no sign-in.
-- The event runs offline on the laptop; the host imports a CSV downloaded from the Google Sheet.
-- Projector at 1280×720 in a party room; the MC is also the operator, so buttons must be large and obvious and every main action must fit on one screen without scrolling.
+- Sign-up happens on phones at the gift table between 8:00 and 12:30, often on mobile data, with no sign-in.
+- The organiser keeps a list with each person's full name, 3 suggested emojis that encode their name as a riddle, the riddle's explanation, and a department hint. Only people who confirm are in the game; people not on the list can still join.
+- The MC screen runs online on the projector laptop at 1280×720; the MC is also the operator, so buttons must be large and obvious and every main action must fit on one screen without scrolling.
 
 ## Capabilities and Constraints
 
 - All guest-facing text is Vietnamese. Title "Operation Secret Santa" stays English.
-- 64 codenames: `Điệp viên <shape> <mood>`, shape = c // 8, mood = c % 8; list order identical in both parts.
+- 64 codenames: `Điệp viên <shape> <mood>`, shape = c // 8, mood = c % 8; one list in `src/game.js` used everywhere.
 - Guests never see numbers, other guests' data or the sheet. The projector start screen shows names only.
-- Part B must work with no internet: fonts bundled, sounds generated with Web Audio.
-- The guest page briefly explains, just before the event, why they enter a name and three emojis and what the codename is for (owner's request).
+- Internet is required for every page. Sounds are generated with Web Audio; fonts load from Google Fonts.
+- The demo is separate from the event: invented people only, never calls the server, never shows the real list.
+- The sign-up page explains the 3 steps briefly; suggested emojis show their riddle ("Giải mã"); the reveal on the projector decodes it again when the guest kept the suggestion.
 
 ## Brand Commitments
 
@@ -44,14 +46,14 @@ Theme "Bí mật ở Xưởng May Giáng Sinh" (Secrets of the Christmas Sewing 
 
 ## Evidence on Hand
 
-`reference/prototype.html` (working game and guest page), `reference/Operation Secret Santa - Code.txt` (Apps Script), `handoff.md` (full spec). Sample names are invented for rehearsal only.
+`reference/prototype.html` (working game and guest page), `reference/Operation Secret Santa - Code.txt` (Apps Script), `reference/handoff-v1.md` (first spec, partly superseded). `data/danh-sach.tsv` is the organiser's real list (kept out of git); `data/danh-sach-mau.tsv` and the demo use invented names only.
 
 ## Product Principles
 
 1. Never leak a secret: no screen or response reveals who is whose Santa before the reveal.
 2. The MC never gets stuck: every turn is one obvious button, undo exists, and nothing breaks if the app restarts.
 3. Joyful and personal over clever: the guests' own emojis and codenames are the show.
-4. Works on the night: offline, standard library, nothing to install.
+4. Nothing to install: one link, one sheet, one password.
 
 ## Accessibility & Inclusion
 

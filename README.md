@@ -1,73 +1,73 @@
 # Operation Secret Santa
 
-A Christmas gift game for about 50 people, in Vietnamese. Two separate parts:
+A Christmas gift game for about 50 people, in Vietnamese. One online app (Google Apps Script + a Google Sheet) with three pages:
 
-| Part | Where | What |
+| Page | Address | Who |
 |---|---|---|
-| **A. Registration** | Google Apps Script web app, opened by QR code on phones | Guests enter a name and 3 emojis and get a secret codename |
-| **B. Event app** | This folder, `python app.py` on the event laptop | The MC imports the list and runs the game on the projector. Works with no internet. |
+| **Sign-up** | `…/exec` (the QR code on the gift table) | Guests confirm they take part and keep or change their 3 suggested emojis |
+| **MC screen** | `…/exec?v=mc` (needs the MC password) | The MC runs the game on the projector at 12:30 |
+| **Demo** | `…/exec?v=demo` | Anyone can try the whole thing first, with a step-by-step guide. Invented names only; nothing is saved. |
 
-The two parts never talk to each other: download a CSV from Part A and import it into Part B.
+## How the day works
 
-## Part A: registration
+1. From 8:00, people bring their gift to the shared table and scan the QR code.
+2. They type their full name. The app finds them in the list and shows their 3 suggested emojis (with the riddle behind them).
+3. They keep the emojis or change them, then press **Xác nhận tham gia**. Only confirmed people are in the game. They get a secret codename to screenshot.
+4. At 12:30 the MC opens the MC screen, crosses out anyone absent and presses **Quay chọn người mở màn**.
 
-See [registration/README.md](registration/README.md) for the deployment steps. In short: paste `registration/Code.gs` into Apps Script, deploy it as a web app (execute as **Me**, access **Anyone**), and make the QR code from the `/exec` URL.
+People not on the list can still join with their own name and emojis. The MC can add a late guest with **Thêm người đến muộn**; a listed person added by the MC gets their suggested emojis automatically.
 
-## Part B: event app
+## Set up (once, about 10 minutes)
 
-### Set up the laptop (once)
+1. **Create a Google Sheet.** Rename the first tab to `DanhSach`.
+2. **Paste the list.** Open `data/danh-sach.tsv` (or your own table), select everything, copy, and paste into cell A1 of `DanhSach`. The first row must be the header: `#`, `Tên`, `Emoji`, `Giải thích`, `Bộ phận (gợi ý)`. Emojis go in one cell, 3 together.
+3. **Add the code.** In the sheet: **Extensions → Apps Script**. Delete what is in `Code.gs`, paste the whole of `dist/Code.gs`, and save.
+4. **Set the MC password.** In Apps Script: **Project Settings (gear) → Script properties → Add script property**. Property `MAT_KHAU_MC`, value: your password.
+5. **Deploy.** **Deploy → New deployment → Web app**. Execute as: **Me**. Who has access: **Anyone**. Press Deploy and allow the permissions. Copy the URL ending in `/exec`.
+6. **Make the QR codes.** Open `<url>?v=mc`, enter the password, press **Mã QR** in the top bar, and print it (or screenshot it). It holds two codes: sign-up, and the demo.
+7. **Share the demo** link `<url>?v=demo` in the company chat before the day so people can try it.
+8. **Test.** Sign up with your own phone, check the row in the `DangKy` tab, then delete that row. If you started a test game, press **Chơi lại từ đầu** twice.
 
-1. Install **Python 3.10 or newer** from python.org. On Windows, tick **Add python.exe to PATH** in the installer.
-2. Copy this whole folder to the laptop.
-3. Open the folder in VS Code (or a terminal) and run:
+When you change the code later: **Deploy → Manage deployments → Edit (pencil) → Version: New version → Deploy**. The URL stays the same.
 
-   ```
-   python app.py
-   ```
+## At 12:30 (MC)
 
-   (On Windows, `py app.py` also works.) The game opens in the browser at `http://127.0.0.1:8765/`. If that port is busy, the app picks the next free one and prints it.
-
-There is nothing to install with pip. Fonts and sounds are built in.
-
-### Rehearse
-
-On the start screen, press **Dùng 50 tên mẫu để tập dượt** to load 50 invented names, then play a few turns. Press **Chơi lại từ đầu** twice to clear the game. To start a rehearsal from nothing, stop the app and delete `data/state.json`.
-
-### On the event day
-
-1. In the Google Sheet, open the `DangKy` tab and choose **File → Download → Comma-separated values (.csv)**. Do not open and re-save it in Excel, which can break emojis and Vietnamese accents.
-2. Run `python app.py`. Press **Nhập danh sách CSV** (or **Nhập lại danh sách**) and choose the file. If a row has a problem, the app lists every error with its row number and imports nothing; fix the sheet, download again and re-import.
-3. Check the emojis look right on this laptop. Windows shows country flags as two letters.
-4. Click the names of anyone absent to cross them out. Add a late guest with **Thêm người đến muộn**; then show them their codename privately (not on the projector).
-5. Connect the projector, press F11 for full screen, and press **Quay chọn người mở màn**.
-
-Each turn: the player picks a button (or **Chọn ngẫu nhiên**) → press **Mở 3 emoji và đếm 10 giây** → press **Đoán đúng** or **Chưa đúng** → the Santa comes up with the gift → press the next button.
+- Open `<url>?v=mc` on the projector laptop, press F11 for full screen. The list of confirmed people updates every 15 seconds. **Chưa xác nhận** shows who on the list has not confirmed yet.
+- Click a name to mark someone absent. Press **Quay chọn người mở màn**.
+- Each turn: the player picks a button (or **Chọn ngẫu nhiên**) → **Mở 3 emoji và đếm 10 giây** → optional **Gợi ý bộ phận** → **Đoán đúng** or **Chưa đúng** → the reveal shows the Santa and decodes the emoji riddle → the Santa hands over the gift → next.
+- **Quay lại** undoes one step. **Chơi lại từ đầu** (press twice) clears the game but keeps everyone's confirmation.
+- The game is saved in the sheet after every step. If the laptop or browser restarts, open the MC page again: it resumes on the same turn.
 
 The start screen shows names only. Codenames and emojis appear only during a turn.
 
-### If something goes wrong
+## Good to know
 
-- **Wrong button?** **Quay lại** in the top bar undoes one step.
-- **Browser closed, laptop restarted, app stopped?** Run `python app.py` again. The game is saved after every step and resumes on the same turn. A running countdown starts again.
-- **Start over?** **Chơi lại từ đầu**, then press it again to confirm. The player list and absences are kept.
-- **Sound** can be muted with the speaker button in the top bar.
+- **Internet is needed** on the MC laptop and on guests' phones. Check the venue Wi-Fi or have a phone hotspot ready.
+- **Suggested emojis are not secret from someone determined:** anyone who opens the sign-up page and types a colleague's full name before that colleague confirms will see their suggestion. Ask people to type only their own name.
+- **Windows** shows some emojis differently and country flags as two letters. Check the MC laptop before the day.
+- Sign-up closes automatically when the MC starts the game. After that, add people from the MC screen (reset first).
+- The sheet tabs: `DanhSach` (your list), `DangKy` (confirmations, one row per person), `TranCo` (hidden, the saved game). Do not rename them.
 
-### Files
+## For developers
+
+```bash
+node build.js                     # src/ -> dist/Code.gs (pure ASCII, emojis escaped)
+node --test tests/*.test.js       # game rules + server code against a fake Google Sheet
+node tests/e2e/serve.js 8790      # local preview of all three pages (MC password: thu)
+node tests/e2e/walk.js            # click through everything in a browser (needs Playwright)
+```
 
 | Path | What |
 |---|---|
-| `app.py` | Local server (standard library only, listens on 127.0.0.1 only) |
-| `game.py` | Game rules, no I/O |
-| `importer.py` | CSV reading and checks |
-| `static/` | The game screen: `index.html`, `style.css`, `app.js`, `fonts/` |
-| `data/sample-players.csv` | 50 invented guests for rehearsals |
-| `data/players.csv`, `data/state.json` | The real list and the saved game. They contain guests' names, so they are kept out of git. |
-| `registration/` | Part A: `guest.html` and `Code.src.gs` are the sources, `build.py` makes `Code.gs` |
-| `tests/` | `python -m unittest` runs every check (about 30 seconds) |
-| `reference/` | The original prototype and Apps Script |
+| `src/server.gs` | Apps Script server: pages, sign-up, MC actions, saving |
+| `src/game.js` | Game rules, shared by the server and the demo |
+| `src/guest.html`, `guest-ui.js`, `guest.css` | Sign-up page |
+| `src/mc.html`, `mc-ui.js`, `mc.css` | MC screen |
+| `src/demo.html`, `demo-ui.js`, `demo.css` | Demo with guide |
+| `src/shared.js` | Characters, icons, emoji list, sounds |
+| `src/vendor/qrcode.js` | QR code generator (Kazuhiko Arase, MIT) |
+| `dist/Code.gs` | The built file to paste into Apps Script |
+| `data/danh-sach-mau.tsv` | An invented 12-person list for rehearsals. The real list (`data/danh-sach.tsv`) is kept out of git. |
+| `reference/` | The original prototype, Apps Script and first handoff |
 
-## How the game keeps the chain going
-
-Every player after the first has just given their gift, so they cannot draw their own. Only the first player's gift could come out early and end the game, so it is always the last gift given: if someone picks its number earlier, the app silently swaps that number with another available one. Gifts have no number labels (the Santa brings the gift up in person), so nobody can notice.
-
-The naughty elf appears exactly 5 times in a 50-person game (fewer in small groups), once in each fifth of turns 2 to N-2, and swaps the picked number for another available one.
+The chain rule: the Santa who just gave plays next, so the first player's gift must come out last. If someone picks it early, the app silently swaps that number with another available one. The naughty elf swaps a pick 5 times in a 46-person game (fewer in small groups).

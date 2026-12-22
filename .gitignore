@@ -7,3 +7,6 @@ __pycache__/
 .claude/settings.local.json
 .impeccable/config.local.json
 .impeccable/hook.cache.json
+.build/
+data/danh-sach.tsv
+node_modules/

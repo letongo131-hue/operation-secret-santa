@@ -128,8 +128,8 @@ A committed felt palette: red is the room, green is the card, gold is the thread
 **The One Gold Rule.** Gold marks the single primary action and the words that matter; a screen with two gold buttons is only allowed for the paired answer (Đoán đúng is gold, Chưa đúng is warm white).
 
 ## Typography
-**Display Font:** Baloo 2 (700, 800), bundled locally. Rounded and friendly, with full Vietnamese diacritics.
-**Body Font:** Be Vietnam Pro (400, 600, 700), bundled locally.
+**Display Font:** Baloo 2 (700, 800), from Google Fonts. Rounded and friendly, with full Vietnamese diacritics.
+**Body Font:** Be Vietnam Pro (400, 600, 700), from Google Fonts.
 
 ### Hierarchy
 - **Stage name** (800, clamp(56px, 13vh, 112px), 1.05): the revealed Santa, the spinning first player.
@@ -141,9 +141,9 @@ A committed felt palette: red is the room, green is the card, gold is the thread
 Numbers that change (turn count, countdown, board) use tabular numerals.
 
 ## Layout
-- Projector app: a 52px host bar, then a full-height stage (max 1240px wide, 20 to 40px gutters). Every primary button fits at 1280x720 without scrolling; only the name list and the end log scroll inside themselves.
+- MC screen: a 52px host bar, then a full-height stage (max 1240px wide, 20 to 40px gutters). Every primary button fits at 1280x720 without scrolling; only the name list and the end log scroll inside themselves.
 - The number board computes its own column count and button size to fill the stage (36 to 130px buttons, 8 to 16px gaps).
-- Phone page: one column, max 560px, 20px gutters, fields 26px apart.
+- Phone pages (sign-up and demo): one column, max 560px, 20px gutters, fields 26px apart. The demo adds a warm-white guide card (step dots, step number, title, one paragraph) above the real sign-up screens.
 - Sizes on the projector scale with viewport height (vh clamps) so 720p and 1080p both fill the screen.
 
 ## Elevation & Depth
@@ -177,5 +177,5 @@ Soft and toy-like: cards 16px, buttons 14px, controls 10 to 12px, emoji tiles 14
 - **Do** respect prefers-reduced-motion: swaying, flips and pops switch off.
 ### Don't:
 - **Don't** use emoji as interface icons; emojis are the players' clues only.
-- **Don't** load fonts or sounds from the internet in the event app; fonts are bundled, sounds are Web Audio.
+- **Don't** add sound files; sounds are generated with Web Audio.
 - **Don't** introduce grey text, solid borders on cards, gradients or glass.
