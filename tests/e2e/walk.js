@@ -12,11 +12,10 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); };
 (async () => {
   const b = await chromium.launch();
   const errs = [];
-  const watch = p => { p.on("pageerror", e => errs.push(e.message)); p.on("console", m => m.type() === "error" && !/fonts/.test(m.text()) && errs.push(m.text())); };
+  const watch = p => { p.on("pageerror", e => errs.push(e.message)); p.on("console", m => m.type() === "error" && !/fonts|status of 400/.test(m.text()) && errs.push(m.text())); };
 
   /* ----- guests on phones ----- */
   const phone = await b.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1 });
-  const list = JSON.parse(JSON.stringify(await (await fetch(BASE + "sheet")).json()));
   let p = await phone.newPage(); watch(p);
   await p.goto(BASE); await p.waitForSelector("#nm");
   await p.screenshot({ path: `${OUT}/g1-name.png`, fullPage: true });
@@ -43,14 +42,15 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); };
   // the first guest again: already confirmed
   await p.click("[data-a=other]"); await p.fill("#nm", tsv[0][1]); await p.click("button[type=submit]");
   await p.waitForSelector("text=Bạn đã xác nhận rồi");
-  const rows = await (await fetch(BASE + "sheet")).json();
-  check(rows.length === 4 && rows[1][6] === "Có" && rows[2][6] === "Không" && rows[3][7] === "Ngoài danh sách", "sheet rows: " + JSON.stringify(rows.map(r => r.slice(1, 3).concat(r.slice(6)))));
+  const rows = await (await fetch(BASE + "_registrations")).json();
+  check(rows.length === 3 && rows[0].kept === true && rows[1].kept === false && rows[2].note === "Ngoài danh sách", "registrations: " + JSON.stringify(rows));
   // everyone else confirms with the suggestion (straight to the server)
-  for (const r of tsv.slice(2)) await fetch(BASE + "rpc", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fn: "xacNhan", args: [r[1], r[2].match(/\p{RI}\p{RI}|\p{Extended_Pictographic}(\p{EMod}|\u{FE0F})?(\u{200D}\p{Extended_Pictographic}(\p{EMod}|\u{FE0F})?)*/gu)] }) });
+  const KEY = n => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  for (const r of tsv.slice(2)) await fetch(BASE + "rest/v1/rpc/confirm_guest", { method: "POST", headers: { "Content-Type": "application/json", apikey: "local-test-key" }, body: JSON.stringify({ p_key: KEY(r[1]), p_name: r[1], p_emoji: r[2].match(/\p{RI}\p{RI}|\p{Extended_Pictographic}(\p{EMod}|\u{FE0F})?(\u{200D}\p{Extended_Pictographic}(\p{EMod}|\u{FE0F})?)*/gu) }) });
 
   /* ----- demo on a phone ----- */
   p = await phone.newPage(); watch(p);
-  await p.goto(BASE + "?v=demo"); await p.waitForSelector("[data-a=scan]");
+  await p.goto(BASE + "demo.html"); await p.waitForSelector("[data-a=scan]");
   await p.screenshot({ path: `${OUT}/d1-intro.png`, fullPage: true });
   await p.click("[data-a=scan]"); await p.fill("#nm", "Trần Văn Thử"); await p.screenshot({ path: `${OUT}/d2-name.png`, fullPage: true });
   await p.click("button[type=submit]"); await p.waitForSelector("[data-a=keep]"); await p.screenshot({ path: `${OUT}/d3-found.png`, fullPage: true });
@@ -75,7 +75,7 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); };
   const lap = await b.newContext({ viewport: { width: 1280, height: 720 } });
   p = await lap.newPage(); watch(p);
   const fits = async n => { const r = await p.evaluate(() => { const m = document.querySelector("main"), x = document.querySelector("[data-primary]"), q = x && x.getBoundingClientRect(); return { scroll: m.scrollHeight - m.clientHeight, prim: q ? q.bottom <= innerHeight && q.right <= innerWidth : null }; }); check(r.scroll <= 2 && r.prim !== false, "does not fit: " + n + " " + JSON.stringify(r)); };
-  await p.goto(BASE + "?v=mc"); await p.waitForSelector("#pw"); await p.screenshot({ path: `${OUT}/m0-gate.png` });
+  await p.goto(BASE + "mc.html"); await p.waitForSelector("#pw"); await p.screenshot({ path: `${OUT}/m0-gate.png` });
   await p.fill("#pw", "sai"); await p.click(".gate .go"); await p.waitForSelector("text=Sai mật khẩu");
   await p.fill("#pw", "thu"); await p.click(".gate .go"); await p.waitForSelector("[data-a=start]");
   await p.waitForTimeout(500); await p.screenshot({ path: `${OUT}/m1-setup.png` }); await fits("setup");
@@ -85,7 +85,7 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); };
   await p.click(".bar [data-a=qr]"); await p.waitForSelector(".qrs svg"); await p.screenshot({ path: `${OUT}/m3-qr.png` }); await p.click("#dlg [data-a=close]");
   await p.click("[data-a=add]"); await p.fill("#an", "Khách Đến Muộn"); for (const x of ["🎅", "🎄", "⛄"]) await p.click(`#dlg .pick [data-v='${x}']`);
   await p.click("#addf button[type=submit]"); await p.waitForSelector("[data-a=peek]"); await p.click("[data-a=peek]"); await p.screenshot({ path: `${OUT}/m4-added.png` }); await p.click("#dlg [data-a=close]");
-  await p.click(".names button"); await p.waitForTimeout(400); await p.click(".names button"); await p.waitForTimeout(400);
+  await p.click(".names button"); await p.click(".names button:nth-child(2)"); await p.click(".names button"); await p.click(".names button:nth-child(2)"); await p.waitForTimeout(2500); check((await p.$$eval(".names button[aria-pressed=false]", x => x.length)) === 0, "quick absence taps all saved");
   await p.click("[data-a=start]"); await p.waitForTimeout(900); await p.screenshot({ path: `${OUT}/m5-spin.png` }); await p.waitForSelector(".board");
   await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/m6-pick.png` }); await fits("pick");
   let elves = 0, n = 0, shot = {};
@@ -103,6 +103,7 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); };
   }
   await p.click(".end summary"); await p.screenshot({ path: `${OUT}/m10-end.png` }); await fits("end");
   check(elves === 5, "elves on the MC page: " + elves);
+  check(n === tsv.length + 2, "everyone played: " + n + " turns for " + (tsv.length + 2) + " people");
   console.log(JSON.stringify({ turns: n, elves, errors: errs, fails }, null, 1));
   await b.close();
   process.exit(fails.length || errs.length ? 1 : 0);

@@ -8,12 +8,13 @@
 /*@include guest.css*/
 </style></head><body>
 <main id="app"></main>
+<script src="config.js"></script>
 <script>
 /*@include game.js*/
 /*@include shared.js*/
 /*@include guest-ui.js*/
 GuestUI({
-  find: function (name) { return srv("timTen", name); },
-  confirm: function (name, emojis) { return srv("xacNhan", name, emojis); }
+  find: function (name) { return api("find_guest", { p_key: GAME.nameKey(name) || GAME.nameAlias(name), p_name: name }); },
+  confirm: function (name, emojis) { return api("confirm_guest", { p_key: GAME.nameKey(name) || GAME.nameAlias(name), p_name: name, p_emoji: emojis }); }
 }, { root: document.getElementById("app"), storeKey: "oss-xac-nhan" });
 </script></body></html>

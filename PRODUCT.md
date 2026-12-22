@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-One Google Apps Script web app bound to a Google Sheet (tabs DanhSach, DangKy, hidden TranCo), deployed as execute-as-owner, access Anyone. Three pages from one deployment: sign-up (`/exec`), MC screen (`?v=mc`, password in the script property MAT_KHAU_MC), demo (`?v=demo`). Source in `src/`, built into `dist/Code.gs` by `node build.js`. Online only (changed 2026-12-22 at the owner's request; the earlier offline Python event app was removed).
+A static website on GitHub Pages (built from `src/` into `docs/` by `node build.js`) with a Supabase (PostgreSQL) database. Three pages: sign-up (`index.html`), MC screen (`mc.html`, password stored as a bcrypt hash in the database), demo (`demo.html`, no database). The website may only call five database functions (find_guest, confirm_guest, mc_load, mc_save, mc_add); tables are closed to it. Game rules run in the MC's browser and each step is saved with a version check. Online only. History: an offline Python app (removed 2026-12-22), then Google Apps Script (replaced the same day at the owner's request: no Apps Script; GitHub or Claude hosting). Claude-hosted pages were ruled out for sign-up because their database only accepts writes from signed-in members of the owner's organization.
 
 ## Users
 
@@ -36,7 +36,7 @@ The codename and emojis come from each guest at sign-up, so clues are personal. 
 - All guest-facing text is Vietnamese. Title "Operation Secret Santa" stays English.
 - 64 codenames: `Điệp viên <shape> <mood>`, shape = c // 8, mood = c % 8; one list in `src/game.js` used everywhere.
 - Guests never see numbers, other guests' data or the sheet. The projector start screen shows names only.
-- Internet is required for every page. Sounds are generated with Web Audio; fonts load from Google Fonts.
+- Internet is required for every page. Sounds are generated with Web Audio; fonts load from Google Fonts. The free Supabase project pauses after a week without use, so it must be opened the day before.
 - The demo is separate from the event: invented people only, never calls the server, never shows the real list.
 - The sign-up page explains the 3 steps briefly; suggested emojis show their riddle ("Giải mã"); the reveal on the projector decodes it again when the guest kept the suggestion.
 

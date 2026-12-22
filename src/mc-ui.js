@@ -2,29 +2,60 @@
 (function () {
 var V = null, busy = false, arm = false, armT = null, msg = "";
 var opened = null, left = 10, tm = null, spinning = false, lastKey = "", hintFor = null, poll = null;
-var elfSeen = new Set();
+var elfSeen = new Set(), onQueue = Promise.resolve();
 var PASS_KEY = "oss-mc";
 var pass = "";
 try { pass = sessionStorage.getItem(PASS_KEY) || ""; } catch (e) {}
 
 function toast(t, ms) { var e = $("#toast"); e.textContent = t; e.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { e.hidden = true; }, ms || 4200); }
 
+/* The database keeps the confirmations and the saved game; the rules run here (src/game.js).
+   Every step is saved with a version number, so two open MC screens cannot overwrite each other. */
+var D = null, S = null, ver = 0;
+function setupView() {
+  var abs = new Set(S.absent || []);
+  var players = D.players.map(function (p) { return { id: p.id, name: p.name, on: !abs.has(p.id) }; });
+  return { phase: "setup", players: players, present: players.filter(function (p) { return p.on; }).length, waiting: D.waiting, listTotal: D.listTotal };
+}
+function computeView() { V = S.game ? GAME.view(S) : setupView(); }
+async function load(p) {
+  D = await api("mc_load", { p_pass: p || pass });
+  S = D.state || {}; S.absent = S.absent || []; S.undo = S.undo || []; S.game = S.game || null;
+  ver = D.version; computeView();
+}
+var LOCAL = {
+  vang(st, du) { if (st.game) throw new Error("Trò chơi đang diễn ra."); var i = st.absent.indexOf(du.id); if (i >= 0) st.absent.splice(i, 1); else st.absent.push(du.id); },
+  batDau(st) {
+    var abs = new Set(st.absent);
+    var ps = D.players.filter(function (p) { return !abs.has(p.id); }).map(function (p) { return { name: p.name, c: p.c, e: p.e, why: p.why, dept: p.dept }; });
+    GAME.start(st, ps);
+    return { spin: ps.map(function (p) { return p.name; }) };
+  },
+  chon(st, du) { GAME.choose(st, du.num == null ? null : +du.num); },
+  tra(st, du) { GAME.answer(st, !!du.win); },
+  tiep(st) { GAME.next(st); },
+  lui(st) { GAME.undo(st); },
+  lamLai(st, du) { if (du.confirm !== true) throw new Error("Hãy bấm lần nữa để xác nhận."); GAME.reset(st); }
+};
 async function call(viec, du) {
   if (busy) return null;
   busy = true; document.body.setAttribute("aria-busy", "true");
   try {
-    var r = await srv("mcLam", pass, viec, du || {});
-    V = r.view;
-    return r;
+    if (viec === "batDau") await load();  // pick up the latest confirmations first
+    var next = JSON.parse(JSON.stringify(S));
+    var extra = LOCAL[viec](next, du || {}) || {};
+    ver = await api("mc_save", { p_pass: pass, p_state: next, p_version: ver });
+    S = next; computeView();
+    return extra;
   } catch (e) {
     toast(e.message || "Có lỗi. Hãy thử lại.");
-    if (/mật khẩu/.test(e.message)) logout();
-    else refresh();
+    if (/mật khẩu/.test(e.message || "")) logout();
+    else if (e.name !== "GameError") { try { await load(); } catch (x) {} render(); }
     return null;
   } finally { busy = false; document.body.removeAttribute("aria-busy"); }
 }
 async function refresh(quiet) {
-  try { V = await srv("mcTrangThai", pass); render(); }
+  try { await load(); render(); }
   catch (e) { if (!quiet) toast(e.message || "Chưa kết nối được. Kiểm tra mạng rồi thử lại.", 7000); if (/mật khẩu/.test(e.message || "")) logout(); }
 }
 function logout() { pass = ""; try { sessionStorage.removeItem(PASS_KEY); } catch (e) {} V = null; gate(""); }
@@ -44,7 +75,7 @@ async function login() {
   if (!v) { $(".gate .err").textContent = "Bạn chưa nhập mật khẩu."; return; }
   $(".gate .go").disabled = true; $(".gate .go").textContent = "Đang kiểm tra…";
   try {
-    V = await srv("mcTrangThai", v);
+    await load(v);
     pass = v; try { sessionStorage.setItem(PASS_KEY, v); } catch (e) {}
     startPoll(); render();
   } catch (e) { gate(e.message); }
@@ -216,10 +247,10 @@ async function addSubmit() {
   if (add.e.length && add.e.length < 3) { err.textContent = `Cần đủ 3 emoji (còn thiếu ${3 - add.e.length}), hoặc để trống.`; return; }
   err.textContent = "Đang thêm…";
   var r;
-  try { if (busy) return; busy = true; r = await srv("mcLam", pass, "them", { ten: name, emoji: add.e }); V = r.view; }
+  try { if (busy) return; busy = true; r = await api("mc_add", { p_pass: pass, p_key: GAME.nameKey(name) || GAME.nameAlias(name), p_name: name, p_emoji: add.e }); await load(); }
   catch (e) { err.textContent = e.message; return; }
   finally { busy = false; }
-  var a = r.added; msg = `Đã thêm ${a.ten}.`; render();
+  var a = r; msg = `Đã thêm ${a.ten}.`; render();
   $("#dlg").innerHTML = `<div class="dlg"><h2>Đã thêm ${esc(a.ten)}</h2>
   <p class="note">Hãy cho ${esc(a.ten)} xem mật danh riêng, không chiếu lên màn hình. Nhớ chụp màn hình lại.</p>
   <button class="btn" data-a="peek">${I("eye")}Hiện mật danh</button>
@@ -231,10 +262,10 @@ function qrSvg(text) {
   return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
 }
 function qrDialog() {
-  var u = V && V.url || location.href.split("?")[0];
+  var u = new URL("./", location.href).href, demo = new URL("demo.html", location.href).href;
   dialog(`<div class="dlg"><h2>Mã QR cho bàn quà</h2><p class="note noprint">In trang này (Ctrl + P) hoặc chụp màn hình để đặt lên bàn quà.</p>
   <div class="qrs"><figure><div class="code">${qrSvg(u)}</div><figcaption>Quét để xác nhận tham gia</figcaption><p class="url">${esc(u)}</p></figure>
-  <figure><div class="code">${qrSvg(u + "?v=demo")}</div><figcaption>Chơi thử trước (bản dùng thử)</figcaption><p class="url">${esc(u)}?v=demo</p></figure></div>
+  <figure><div class="code">${qrSvg(demo)}</div><figcaption>Chơi thử trước (bản dùng thử)</figcaption><p class="url">${esc(demo)}</p></figure></div>
   <div class="acts noprint"><button class="btn" data-a="print">In</button><button class="go" data-a="close">Xong</button></div></div>`, true);
 }
 
@@ -247,7 +278,14 @@ var ACT = {
   aem(v) { aAdd(v); }, aclear() { add.e = []; aslots(); },
   peek() { $("#sec2").hidden = false; $("[data-a=peek]").hidden = true; },
   async refresh() { await refresh(); toast("Đã cập nhật danh sách."); },
-  async on(v) { if (await call("vang", { id: v })) { render(); var b = $(`[data-a=on][data-v="${CSS.escape(v)}"]`); if (b) b.focus(); } },
+  /* Absence taps are queued, so tapping several names quickly never loses one. */
+  on(v) {
+    var b0 = $(`[data-a=on][data-v="${CSS.escape(v)}"]`); if (b0) b0.setAttribute("aria-pressed", b0.getAttribute("aria-pressed") !== "true");
+    onQueue = onQueue.then(async function () {
+      while (busy) await new Promise(function (r) { setTimeout(r, 60); });
+      if (await call("vang", { id: v })) { render(); var b = $(`[data-a=on][data-v="${CSS.escape(v)}"]`); if (b) b.focus(); }
+    });
+  },
   async start() { var r = await call("batDau"); if (r) { msg = ""; spin(r.spin, V.player); } },
   async rand() { if (await call("chon", { num: null })) { opened = null; stopTimer(); left = 10; if (V.from == null) SFX.pick(); render(); } },
   async num(v) { if (await call("chon", { num: +v })) { opened = null; stopTimer(); left = 10; if (V.from == null) SFX.pick(); render(); } },
@@ -268,7 +306,7 @@ var ACT = {
 };
 addEventListener("click", function (e) {
   var b = e.target.closest("[data-a]");
-  if (b && !b.disabled && ACT[b.dataset.a]) { e.preventDefault(); if (busy) return; pressed(b); ACT[b.dataset.a](b.dataset.v); }
+  if (b && !b.disabled && ACT[b.dataset.a]) { e.preventDefault(); if (busy && b.dataset.a !== "on") return; pressed(b); ACT[b.dataset.a](b.dataset.v); }
 });
 addEventListener("submit", function (e) {
   e.preventDefault();

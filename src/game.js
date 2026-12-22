@@ -1,5 +1,5 @@
 /* Game rules for Operation Secret Santa. Pure logic, no I/O.
- * Used by the Apps Script server (the real event) and by the demo page.
+ * Used by the MC screen (the real event) and by the demo page. The database only stores the result.
  * Phases: setup -> pick -> clue -> reveal -> pick ... -> end
  */
 var GAME = (function () {
@@ -118,6 +118,14 @@ var GAME = (function () {
 
   function reset(st) { st.game = null; st.undo = []; }
 
+  /* Name matching: no accents, no case, single spaces; a nickname in brackets is matched separately. */
+  function plain(t) {
+    return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d")
+      .toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  }
+  function nameKey(t) { return plain(String(t || "").replace(/\([^)]*\)/g, " ")); }
+  function nameAlias(t) { var m = String(t || "").match(/\(([^)]+)\)/); return m ? plain(m[1]) : ""; }
+
   /* Only what the current screen needs. Never the number-to-person mapping,
      the elf turns, or which gift belongs to the first player. */
   function view(st) {
@@ -153,7 +161,7 @@ var GAME = (function () {
 
   return {
     SHAPES: SHAPES, MOODS: MOODS, CODENAMES: CODENAMES, codename: codename, elfCount: elfCount, elfTurns: elfTurns,
-    start: start, choose: choose, answer: answer, next: next, undo: undo, reset: reset, view: view, shuffle: shuffle
+    nameKey: nameKey, nameAlias: nameAlias, start: start, choose: choose, answer: answer, next: next, undo: undo, reset: reset, view: view, shuffle: shuffle
   };
 })();
 if (typeof module !== "undefined") module.exports = GAME;

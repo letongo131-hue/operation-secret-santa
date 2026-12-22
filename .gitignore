@@ -10,3 +10,4 @@ __pycache__/
 .build/
 data/danh-sach.tsv
 node_modules/
+supabase/danh-sach.sql

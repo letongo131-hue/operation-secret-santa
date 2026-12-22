@@ -69,12 +69,20 @@ var SFX = {
   first: () => tune([523, 659, 784]), end: () => tune([523, 659, 784, 1046, 784, 1046, 1318], .14, .35)
 };
 
-/* Calls an Apps Script server function and returns a promise. */
-function srv(fn) {
-  var args = [].slice.call(arguments, 1);
-  return new Promise(function (ok, no) {
-    google.script.run.withSuccessHandler(ok).withFailureHandler(function (e) {
-      no(new Error(String(e && e.message || e).replace(/^\w*Error: /, "")));
-    })[fn].apply(null, args);
-  });
+/* Calls a database function on Supabase (PostgREST RPC). Settings come from config.js. */
+async function api(fn, args) {
+  var c = window.OSS_CONFIG || {};
+  if (!c.url || !c.key || /YOUR-/.test(c.url + c.key)) throw new Error("Trang chưa được nối với cơ sở dữ liệu (config.js). Hãy báo ban tổ chức.");
+  var r;
+  try {
+    r = await fetch(c.url.replace(/\/+$/, "") + "/rest/v1/rpc/" + fn, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: c.key, Authorization: "Bearer " + c.key },
+      body: JSON.stringify(args || {})
+    });
+  } catch (e) { throw new Error("Chưa kết nối được. Kiểm tra mạng rồi thử lại."); }
+  var t = await r.text(), j = null;
+  try { j = t ? JSON.parse(t) : null; } catch (e) {}
+  if (!r.ok) throw new Error((j && j.message) || "Có lỗi (" + r.status + "). Hãy thử lại.");
+  return j;
 }

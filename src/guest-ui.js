@@ -87,7 +87,6 @@ function GuestUI(backend, opts) {
     var n = root.querySelector("#nm");
     st.name = n.value.trim().replace(/\s+/g, " ");
     if (!st.name) { say("Bạn chưa nhập họ tên."); n.focus(); return; }
-    if (st.name.split(" ").length < 2) { say("Hãy nhập đầy đủ họ và tên."); n.focus(); return; }
     st.busy = true; render();
     try {
       var r = await backend.find(st.name);

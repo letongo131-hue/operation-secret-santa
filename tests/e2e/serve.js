@@ -1,48 +1,72 @@
-/* Local preview of the Apps Script app: runs dist/Code.gs in Node against fake Google
- * services and serves the three pages with google.script.run wired to it.
- *   node tests/e2e/serve.js [port] [--sample]
- *   http://127.0.0.1:8790/          guest page
- *   http://127.0.0.1:8790/?v=mc     MC page (password: thu)
- *   http://127.0.0.1:8790/?v=demo   demo
+/* Local preview: serves docs/ and answers /rest/v1/rpc/<fn> like Supabase, using a local PostgreSQL.
+ *   node tests/e2e/serve.js [port]          (needs PostgreSQL; set OSS_PG to its admin URL)
+ *   http://127.0.0.1:8790/            sign-up
+ *   http://127.0.0.1:8790/mc.html     MC screen (password: thu)
+ *   http://127.0.0.1:8790/demo.html   demo
  */
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
+const { Client, Pool } = require("pg");
 const { build } = require("../../build.js");
-const { makeGoogle, loadCode } = require("../fake-google.js");
+const { convert } = require("../../tools/list-to-sql.js");
 
 const ROOT = path.join(__dirname, "..", "..");
 const port = +process.argv[2] || 8790;
-const listFile = !process.argv.includes("--sample") && fs.existsSync(path.join(ROOT, "data", "danh-sach.tsv")) ? "danh-sach.tsv" : "danh-sach-mau.tsv";
-const g = makeGoogle({ props: { MAT_KHAU_MC: "thu" }, url: `http://127.0.0.1:${port}/` });
-g.pasteTsv("DanhSach", fs.readFileSync(path.join(ROOT, "data", listFile), "utf8"));
-const API = ["doGet", "timTen", "xacNhan", "mcTrangThai", "mcLam"];
-const s = loadCode(build(), g, API);
+const ADMIN = process.env.OSS_PG || "postgres://postgres@%2Fvar%2Flib%2Fpostgresql%2Fosstest:5499/postgres";
+const DB = "oss_e2e";
+const OUT = path.join(ROOT, ".build", "site");
+const FNS = ["find_guest", "confirm_guest", "mc_load", "mc_save", "mc_add"];
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8" };
 
-const SHIM = `<script>window.google={script:{get run(){let ok=()=>{},no=()=>{};const r=new Proxy({},{get(_,k){
-if(k==="withSuccessHandler")return f=>(ok=f,r);if(k==="withFailureHandler")return f=>(no=f,r);
-return(...a)=>fetch("/rpc",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({fn:k,args:a})})
-.then(x=>x.json()).then(j=>j.ok?ok(j.value):no(new Error(j.error))).catch(e=>no(e))}});return r}}};</script>`;
+(async () => {
+  const a = new Client({ connectionString: ADMIN });
+  await a.connect();
+  await a.query(`drop database if exists ${DB} with (force)`);
+  await a.query(`create database ${DB}`);
+  for (const r of ["anon", "authenticated"]) await a.query(`do $$ begin create role ${r} nologin; exception when duplicate_object then null; end $$`);
+  await a.end();
+  const url = ADMIN.replace(/\/[^/]*$/, "/" + DB);
+  const c = new Client({ connectionString: url });
+  await c.connect();
+  await c.query("create schema extensions");
+  await c.query(fs.readFileSync(path.join(ROOT, "supabase/setup.sql"), "utf8"));
+  const list = fs.existsSync(path.join(ROOT, "data/danh-sach.tsv")) ? "data/danh-sach.tsv" : "data/danh-sach-mau.tsv";
+  await c.query(convert(fs.readFileSync(path.join(ROOT, list), "utf8")));
+  await c.query(`update settings set mc_hash = extensions.crypt('thu', extensions.gen_salt('bf')) where id = 1`);
+  await c.query("grant usage on schema public to anon");
+  const anon = new Pool({ connectionString: url, options: "-c role=anon" });
 
-http.createServer((req, res) => {
-  const u = new URL(req.url, "http://x");
-  if (req.method === "POST" && u.pathname === "/rpc") {
-    let body = "";
-    req.on("data", c => body += c);
-    req.on("end", () => {
-      const { fn, args } = JSON.parse(body);
-      let out;
+  fs.rmSync(OUT, { recursive: true, force: true });
+  build(OUT);
+  fs.writeFileSync(path.join(OUT, "config.js"), `window.OSS_CONFIG = { url: "http://127.0.0.1:${port}", key: "local-test-key" };\n`);
+
+  http.createServer(async (req, res) => {
+    const u = new URL(req.url, "http://x");
+    const m = u.pathname.match(/^\/rest\/v1\/rpc\/(\w+)$/);
+    if (req.method === "POST" && m) {
+      let body = "";
+      for await (const ch of req) body += ch;
+      let status = 200, out;
       try {
-        if (!API.includes(fn) || fn === "doGet") throw new Error("not callable: " + fn);
-        out = { ok: true, value: JSON.parse(JSON.stringify(s[fn](...args))) };
-      } catch (e) { out = { ok: false, error: e.message }; }
-      setTimeout(() => { res.writeHead(200, { "Content-Type": "application/json" }); res.end(JSON.stringify(out)); }, 250);
-    });
-    return;
-  }
-  if (u.pathname === "/sheet") { res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" }); return res.end(JSON.stringify(g.sheets.DangKy ? g.sheets.DangKy.rows : [])); }
-  if (u.pathname !== "/") { res.writeHead(404); return res.end(); }
-  const page = s.doGet({ parameter: Object.fromEntries(u.searchParams) }).getContent();
-  res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-  res.end(page.replace("<head>", "<head>" + SHIM));
-}).listen(port, "127.0.0.1", () => console.log(`Preview on http://127.0.0.1:${port}/ (list: ${listFile}, MC password: thu)`));
+        if (req.headers.apikey !== "local-test-key") { status = 401; throw new Error("No API key"); }
+        if (!FNS.includes(m[1])) { status = 404; throw new Error("not found"); }
+        const args = JSON.parse(body || "{}"), ks = Object.keys(args);
+        const vals = ks.map(k => args[k] && typeof args[k] === "object" && !Array.isArray(args[k]) ? JSON.stringify(args[k]) : args[k]);
+        const r = await anon.query(`select ${m[1]}(${ks.map((k, i) => `${k} => $${i + 1}`).join(", ")}) as r`, vals);
+        out = r.rows[0].r;
+      } catch (e) { if (status === 200) status = 400; out = { code: "P0001", message: e.message }; }
+      setTimeout(() => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(out)); }, 200);
+      return;
+    }
+    if (u.pathname === "/_registrations") {
+      const r = await c.query("select name, code, emoji, kept, note from registrations order by created_at");
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      return res.end(JSON.stringify(r.rows));
+    }
+    const f = path.join(OUT, u.pathname === "/" ? "index.html" : path.normalize(u.pathname).replace(/^[/\\]+/, ""));
+    if (!f.startsWith(OUT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end("not found"); }
+    res.writeHead(200, { "Content-Type": TYPES[path.extname(f)] || "application/octet-stream" });
+    res.end(fs.readFileSync(f));
+  }).listen(port, "127.0.0.1", () => console.log(`Preview on http://127.0.0.1:${port}/ (list: ${list}, MC password: thu)`));
+})().catch(e => { console.error(e.message); process.exit(1); });

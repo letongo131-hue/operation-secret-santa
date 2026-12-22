@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8">
+<title>Operation Secret Santa</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Be+Vietnam+Pro:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light;--red:#a81c2b;--deep:#7d101d;--deeper:#5e0c16;--green:#0f4a3c;--green-2:#0b3a2f;--gold:#ffc94a;--white:#fffaf2;--ink:#34110f;--soft:#f6d9d3;--mint:#d6e7e1;--muted:#7b5753;--ease:cubic-bezier(.2,.8,.3,1)}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;background:var(--red);color:var(--white);font:17px/1.55 'Be Vietnam Pro',system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+::selection{background:var(--gold);color:var(--ink)}
+h1,h2,h3{font-family:'Baloo 2','Be Vietnam Pro',sans-serif;font-weight:800;line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:2.375rem;letter-spacing:-.01em}h2{font-size:1.75rem}h3{font-size:1.1875rem;line-height:1.25}
+p{margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none;padding:0;touch-action:manipulation}
+button:disabled{cursor:default}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+[hidden]{display:none!important}
+.nw{white-space:nowrap}
+.c{text-align:center}
+svg.i{width:22px;height:22px;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;vertical-align:-5px}
+svg.i.big{width:34px;height:34px}
+svg.i.gold{color:var(--gold);width:24px;height:24px}
+main{max-width:560px;margin:0 auto;padding:28px 20px 56px}
+header{margin-bottom:4px}
+.sub{color:var(--soft);margin-top:6px}
+.lead{color:var(--soft);margin:18px 0 0}
+/* gold thread with hanging characters */
+.line{display:flex;justify-content:center;gap:2px;border-top:3px dashed var(--gold);margin:22px -8px 26px}
+.line svg{width:12.5%;max-width:64px;margin-top:-3px}
+@media (prefers-reduced-motion:no-preference){.line svg{transform-origin:50% 0;animation:sway 3.2s ease-in-out infinite alternate}.line svg:nth-child(2n){animation-delay:-1.6s}}
+@keyframes sway{from{rotate:-4deg}to{rotate:4deg}}
+/* steps */
+.how{background:var(--green);border-radius:16px;padding:22px 20px 20px;outline:2px dashed #fffaf266;outline-offset:-9px}
+.how h2{font-size:1.375rem;margin:0 0 14px 4px}
+.how ol{list-style:none;margin:0;padding:0;display:grid;gap:14px}
+.how li{display:grid;grid-template-columns:40px 1fr;gap:12px;align-items:start}
+.how li p{color:var(--mint);font-size:.9375rem;line-height:1.5;margin-top:2px}
+.btn-num{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:800 1.25rem/1 'Baloo 2',sans-serif;color:var(--ink);background:radial-gradient(circle,#0000 56%,#0000002e 57% 62%,#0000 63%),var(--b,var(--gold));box-shadow:0 3px 0 #0005,inset 0 3px 0 #fff7}
+/* form */
+.form{margin-top:30px}
+label,.lbl{display:block;font-weight:700;margin:0 0 8px}
+.hint{display:block;color:var(--soft);font-size:.9375rem;font-weight:400;margin:-4px 0 10px}
+.field+.field{margin-top:26px}
+input{width:100%;padding:14px 16px;border:2px solid transparent;border-radius:12px;background:var(--white);color:var(--ink);font-size:17px;caret-color:var(--red)}
+input::placeholder{color:var(--muted);opacity:1}
+input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.count{float:right;font-weight:400;color:var(--soft);font-size:.9375rem;font-variant-numeric:tabular-nums}
+.slots{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.slot{position:relative;height:84px;border-radius:14px;background:var(--white);color:var(--ink);font-size:2.75rem;line-height:1;display:grid;place-items:center}
+.slot.empty{background:transparent;border:2px dashed #fffaf28c;color:#fffaf2b3;font:800 1.5rem/1 'Baloo 2',sans-serif}
+.slot:not(.empty)::after{content:"";position:absolute;top:6px;right:6px;width:22px;height:22px;border-radius:50%;background:var(--deep) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22'%3E%3Cpath d='M7 7l8 8M15 7l-8 8' stroke='%23fffaf2' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E") center/contain}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:2px;background:var(--deep);border-radius:14px;padding:8px;max-height:236px;overflow:auto;overscroll-behavior:contain;scrollbar-color:#fffaf266 transparent}
+.pick button{font-size:1.75rem;height:48px;border-radius:10px;line-height:1}
+.pick button:active{background:#fffaf226}
+.pick button[aria-pressed=true]{background:var(--white)}
+.pick.full button:not([aria-pressed=true]){opacity:.45}
+.kb{margin-top:14px}
+.err{color:var(--gold);font-weight:700;min-height:1.55em;margin:18px 0 10px}
+.go{width:100%;min-height:58px;border-radius:14px;background:var(--gold);color:var(--ink);font:800 1.25rem/1 'Baloo 2','Be Vietnam Pro',sans-serif;box-shadow:0 4px 0 var(--deeper);display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 18px;transition:transform .12s,box-shadow .12s}
+.go:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--deeper)}
+.go:disabled{opacity:.6}
+.btn{width:100%;min-height:52px;border-radius:14px;background:var(--deep);color:var(--white);font-weight:700;display:flex;align-items:center;justify-content:center;gap:10px;padding:8px 18px}
+.btn:active{background:var(--deeper)}
+.acts{display:grid;gap:12px;margin-top:20px}
+.err+.acts{margin-top:0}
+.link{color:var(--white);text-decoration:underline;text-underline-offset:4px;padding:12px;margin-top:10px;font-size:.9375rem}
+/* cards */
+.card{background:var(--green);border-radius:16px;padding:24px 18px 22px;outline:2px dashed #fffaf266;outline-offset:-9px;margin:22px 0 0}
+.card .k{color:var(--mint);font-size:.9375rem}
+.card h2{margin-top:4px}
+.card .av{width:132px;display:block;margin:0 auto 6px}
+.em{display:flex;justify-content:center;gap:12px;margin-top:16px}
+.em span{width:84px;height:84px;border-radius:16px;background:var(--white);display:grid;place-items:center;font-size:3rem;line-height:1}
+.why{color:var(--mint);font-size:.9375rem;margin-top:14px}
+.shot{display:flex;gap:12px;align-items:center;background:var(--gold);color:var(--ink);border-radius:14px;padding:14px 16px;margin-top:18px;text-align:left}
+.shot b{display:block;font-size:1.0625rem}
+.next{margin-top:20px;display:grid;gap:12px;color:var(--soft);font-size:.9375rem}
+.next p{display:grid;grid-template-columns:24px 1fr;gap:10px;align-items:start}
+@media (prefers-reduced-motion:no-preference){.result{animation:rise .5s var(--ease) both}.result .av{animation:drop .7s .15s var(--ease) both}}
+@keyframes rise{from{opacity:0;transform:translateY(12px)}}
+@keyframes drop{from{opacity:0;transform:translateY(-24px) rotate(-10deg)}}
+@media (min-width:600px){main{padding-top:44px}h1{font-size:3rem}}
+</style></head><body>
+<main id="app"></main>
+<script src="config.js"></script>
+<script>
+/* Game rules for Operation Secret Santa. Pure logic, no I/O.
+ * Used by the MC screen (the real event) and by the demo page. The database only stores the result.
+ * Phases: setup -> pick -> clue -> reveal -> pick ... -> end
+ */
+var GAME = (function () {
+  // The order of these lists decides every codename. Never reorder them.
+  var SHAPES = ["Cúc Áo", "Cuộn Chỉ", "Găng Tay", "Mũ Len", "Cuộn Len", "Thước Dây", "Chiếc Nơ", "Chiếc Vớ"];
+  var MOODS = ["Nhí Nhảnh", "Bí Ẩn", "Hảo Ngọt", "Mơ Mộng", "Lém Lỉnh", "Ngủ Nướng", "Hay Cười", "Tinh Nghịch"];
+  var CODENAMES = 64;
+  var UNDO_LIMIT = 40;
+
+  function fail(msg) { var e = new Error(msg); e.name = "GameError"; throw e; }
+  function codename(c) { return "Điệp viên " + SHAPES[c >> 3] + " " + MOODS[c & 7]; }
+  function pickOne(a, rnd) { return a[Math.floor(rnd() * a.length)]; }
+  function shuffle(a, rnd) {
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function elfCount(n) { return Math.min(5, Math.max(0, Math.floor((n - 2) / 3))); }
+  /* One random turn in each of k equal sections of turns 2 .. n-2. */
+  function elfTurns(n, rnd) {
+    var k = elfCount(n), lo = 2, hi = n - 2, out = [];
+    for (var i = 0; i < k; i++) {
+      var w = (hi - lo + 1) / k, a = lo + Math.floor(i * w), b = lo + Math.floor((i + 1) * w);
+      out.push(a + Math.floor(rnd() * (b - a)));
+    }
+    return out;
+  }
+
+  /* players: [{name, c, e:[3], why?, dept?}] (present players only). */
+  function start(st, players, rnd) {
+    rnd = rnd || Math.random;
+    if (st.game) fail("Trò chơi đang diễn ra.");
+    var n = players.length;
+    if (n < 2) fail("Cần ít nhất 2 người có mặt để bắt đầu.");
+    var nums = shuffle(players.map(function (_, i) { return i + 1; }), rnd);
+    var first = Math.floor(rnd() * n);
+    st.game = {
+      ps: players.map(function (p, i) {
+        return { name: p.name, c: p.c, e: p.e.slice(), why: p.why || "", dept: p.dept || "", num: nums[i], done: false };
+      }),
+      first: first, cur: first, turn: 1, elf: elfTurns(n, rnd),
+      phase: "pick", log: [], t: null, from: null
+    };
+    st.undo = [];
+    return st.game;
+  }
+
+  function need(st, phase) {
+    var g = st.game;
+    if (!g || g.phase !== phase) fail("Màn hình đã chuyển sang bước khác. Hãy xem lại màn hình.");
+    return g;
+  }
+  /* Players' names and emojis never change during a game, and the log only grows,
+     so a snapshot needs only the numbers, the done flags and the pointers. */
+  function snapshot(st) {
+    var g = st.game;
+    st.undo.push({
+      nums: g.ps.map(function (p) { return p.num; }),
+      done: g.ps.map(function (p) { return p.done ? 1 : 0; }),
+      cur: g.cur, turn: g.turn, phase: g.phase, t: g.t, from: g.from, logLen: g.log.length
+    });
+    if (st.undo.length > UNDO_LIMIT) st.undo.splice(0, st.undo.length - UNDO_LIMIT);
+  }
+
+  function choose(st, num, rnd) {
+    rnd = rnd || Math.random;
+    var g = need(st, "pick"), ps = g.ps;
+    var left = [], i;
+    for (i = 0; i < ps.length; i++) if (!ps[i].done) left.push(i);
+    var ok = left.length > 1 ? left.filter(function (j) { return j !== g.first; }) : left;
+    if (num == null) num = ps[pickOne(ok, rnd)].num;
+    var target = null;
+    for (i = 0; i < left.length; i++) if (ps[left[i]].num === num) target = left[i];
+    if (target === null) fail("Món quà số này đã được mở rồi. Hãy chọn số khác.");
+    snapshot(st);
+    var others = ok.filter(function (j) { return j !== target; });
+    g.from = null;
+    if (g.elf.indexOf(g.turn) >= 0 && others.length) {
+      // The naughty elf swaps the pick for another available gift and shows both numbers.
+      g.from = num;
+      target = pickOne(others, rnd);
+    } else if (ok.indexOf(target) < 0) {
+      // The first player's gift must be the last one given: swap numbers silently.
+      var other = pickOne(ok, rnd), t = ps[other].num;
+      ps[other].num = ps[target].num; ps[target].num = t;
+      target = other;
+    }
+    g.t = target;
+    g.phase = "clue";
+    return g;
+  }
+
+  function answer(st, win) {
+    var g = need(st, "clue");
+    snapshot(st);
+    g.ps[g.t].done = true;
+    g.log.push({ p: g.cur, s: g.t, win: !!win });
+    g.phase = "reveal";
+    return g;
+  }
+
+  function next(st) {
+    var g = need(st, "reveal");
+    snapshot(st);
+    if (g.log.length === g.ps.length) g.phase = "end";
+    else { g.cur = g.t; g.turn++; g.t = null; g.from = null; g.phase = "pick"; }
+    return g;
+  }
+
+  function undo(st) {
+    if (!st.game || !st.undo.length) fail("Không còn bước nào để quay lại.");
+    var s = st.undo.pop(), g = st.game;
+    g.ps.forEach(function (p, i) { p.num = s.nums[i]; p.done = !!s.done[i]; });
+    g.cur = s.cur; g.turn = s.turn; g.phase = s.phase; g.t = s.t; g.from = s.from;
+    g.log.length = s.logLen;
+  }
+
+  function reset(st) { st.game = null; st.undo = []; }
+
+  /* Name matching: no accents, no case, single spaces; a nickname in brackets is matched separately. */
+  function plain(t) {
+    return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d")
+      .toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  }
+  function nameKey(t) { return plain(String(t || "").replace(/\([^)]*\)/g, " ")); }
+  function nameAlias(t) { var m = String(t || "").match(/\(([^)]+)\)/); return m ? plain(m[1]) : ""; }
+
+  /* Only what the current screen needs. Never the number-to-person mapping,
+     the elf turns, or which gift belongs to the first player. */
+  function view(st) {
+    var g = st.game;
+    if (!g) return { phase: "setup" };
+    var ps = g.ps, n = ps.length;
+    var v = {
+      phase: g.phase, total: n, given: g.log.length,
+      wins: g.log.filter(function (x) { return x.win; }).length,
+      canUndo: st.undo.length > 0
+    };
+    if (g.phase === "pick") {
+      var used = {};
+      ps.forEach(function (p) { if (p.done) used[p.num] = 1; });
+      v.turn = g.turn; v.player = ps[g.cur].name; v.last = g.log.length === n - 1;
+      v.board = [];
+      for (var k = 1; k <= n; k++) v.board.push({ n: k, used: !!used[k] });
+    } else if (g.phase === "clue") {
+      var s = ps[g.t];
+      v.turn = g.turn; v.player = ps[g.cur].name; v.num = s.num; v.from = g.from;
+      v.c = s.c; v.codename = codename(s.c); v.emojis = s.e.slice(); v.dept = s.dept;
+      v.suspects = ps.filter(function (p, i) { return !p.done && i !== g.cur; })
+        .map(function (p) { return p.name; }).sort(function (a, b) { return a.localeCompare(b, "vi"); });
+    } else if (g.phase === "reveal") {
+      var r = ps[g.t];
+      v.turn = g.turn; v.player = ps[g.cur].name; v.santa = r.name; v.c = r.c; v.codename = codename(r.c);
+      v.emojis = r.e.slice(); v.why = r.why; v.win = g.log[g.log.length - 1].win; v.final = g.log.length === n;
+    } else {
+      v.log = g.log.map(function (x) { return { santa: ps[x.s].name, player: ps[x.p].name, win: x.win }; });
+    }
+    return v;
+  }
+
+  return {
+    SHAPES: SHAPES, MOODS: MOODS, CODENAMES: CODENAMES, codename: codename, elfCount: elfCount, elfTurns: elfTurns,
+    nameKey: nameKey, nameAlias: nameAlias, start: start, choose: choose, answer: answer, next: next, undo: undo, reset: reset, view: view, shuffle: shuffle
+  };
+})();
+if (typeof module !== "undefined") module.exports = GAME;
+/* Shared by the guest, MC and demo pages. Needs game.js first. */
+var $ = function (s) { return document.querySelector(s); };
+var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) { return "&#" + c.charCodeAt(0) + ";"; }); };
+var REDUCE = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+var COL = ["#ffc94a", "#7cc6e8", "#ff9eb5", "#b9a5ee", "#8fd6a4", "#ffa765", "#fffaf2", "#f2685e"];
+var codeHTML = function (c) { return 'Điệp viên <span class="nw">' + GAME.SHAPES[c >> 3] + '</span> <span class="nw">' + GAME.MOODS[c & 7] + '</span>'; };
+var face = (x, y) => `<g fill="#34110f"><circle cx="${x - 9}" cy="${y}" r="3.6"/><circle cx="${x + 9}" cy="${y}" r="3.6"/></g><path d="M${x - 7} ${y + 8}q7 8 14 0" fill="none" stroke="#34110f" stroke-width="3" stroke-linecap="round"/>`;
+var ART = [
+  c => `<circle cx="50" cy="57" r="36" fill="${c}"/><circle cx="50" cy="57" r="28" fill="none" stroke="#0003" stroke-width="3"/>` + face(50, 54),
+  c => `<rect x="26" y="28" width="48" height="56" fill="${c}"/><path d="M26 36l48 5M26 76l48-5M26 83l48-5" stroke="#0003" stroke-width="3"/><rect x="18" y="18" width="64" height="13" rx="5" fill="#d99a5b"/><rect x="18" y="81" width="64" height="13" rx="5" fill="#d99a5b"/>` + face(50, 53),
+  c => `<path d="M30 80V44a21 21 0 0 1 42 0v5c6-10 20-5 15 7L72 74v6z" fill="${c}"/><rect x="26" y="77" width="50" height="17" rx="7" fill="#fff"/>` + face(50, 50),
+  c => `<path d="M18 74c0-60 64-60 64 0z" fill="${c}"/><circle cx="50" cy="24" r="12" fill="#fff"/><rect x="12" y="70" width="76" height="20" rx="10" fill="#fff"/><path d="M28 72v16M42 72v16M58 72v16M72 72v16" stroke="#0002" stroke-width="3"/>` + face(50, 53),
+  c => `<path d="M70 84q14 12 24 2" fill="none" stroke="${c}" stroke-width="5" stroke-linecap="round"/><circle cx="50" cy="56" r="36" fill="${c}"/><path d="M20 38q28-12 60 0M15 48q12-9 24-11M22 78q28 14 56 0M85 64q-8 12-24 16" fill="none" stroke="#0003" stroke-width="3"/>` + face(50, 56),
+  c => `<path d="M50 78h46v16H50z" fill="#ffe9a3"/><path d="M62 78v8M72 78v11M82 78v8M91 78v11" stroke="#34110f" stroke-width="2.5"/><rect x="13" y="22" width="66" height="72" rx="26" fill="${c}"/><circle cx="46" cy="56" r="24" fill="#fff8"/>` + face(46, 54),
+  c => `<path d="M42 56C22 24 4 26 7 56s18 30 35 4zM58 56c20-32 38-30 35 0s-18 30-35 4z" fill="${c}"/><path d="M42 64L30 94l15-7 5-18 5 18 15 7-12-30z" fill="${c}"/><path d="M42 64L30 94l15-7 5-18 5 18 15 7-12-30z" fill="#0002"/><rect x="31" y="40" width="38" height="34" rx="13" fill="#fff"/>` + face(50, 53),
+  c => `<path d="M32 30h38v34c0 8 18 8 18 20 0 12-12 12-24 10-20-3-32-10-32-28z" fill="${c}"/><path d="M66 92c12 2 22 1 22-9 0-6-5-9-10-12-8 3-13 11-12 21z" fill="#0002"/><rect x="27" y="18" width="48" height="17" rx="7" fill="#fff"/>` + face(51, 51)];
+var av = (c, k = "av") => `<svg class="${k}" viewBox="0 0 100 100" aria-hidden="true"><path d="M50 0v20" stroke="#ffc94a" stroke-width="3"/>${ART[c >> 3](COL[c & 7])}</svg>`;
+var line = () => `<div class="line" aria-hidden="true">${[0, 9, 18, 27, 36, 45, 54, 63].map(c => av(c, "")).join("")}</div>`;
+var ELF = `<svg viewBox="0 0 200 190" aria-hidden="true"><path d="M45 92L4 70l34 48zM155 92l41-22-34 48z" fill="#e9a878"/><circle cx="100" cy="108" r="58" fill="#ffc79b"/><path d="M38 88C58 8 120 0 178 20c-20 4-26 14-16 68z" fill="#a81c2b"/><circle cx="178" cy="20" r="12" fill="#ffc94a"/><rect x="32" y="78" width="136" height="20" rx="10" fill="#fffaf2"/><circle cx="80" cy="114" r="8" fill="#34110f"/><path d="M110 115q10-11 20 0M72 134q32 34 58-2z" stroke="#34110f" stroke-width="5" fill="#fffaf2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+/* Icons: one 24px grid, 2px stroke. */
+var ICON_PATHS = {
+  undo: "M9 14L4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11",
+  on: "M11 5L6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13",
+  off: "M11 5L6 9H3v6h3l5 4zM22 9l-6 6M16 9l6 6",
+  restart: "M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5",
+  plus: "M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM20 8v6M23 11h-6",
+  dice: "M4 4h16v16H4zM8.5 8.5h.01M15.5 8.5h.01M12 12h.01M8.5 15.5h.01M15.5 15.5h.01",
+  spin: "M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5",
+  eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  x: "M6 6l12 12M18 6L6 18",
+  arrow: "M5 12h14M13 6l6 6-6 6",
+  back: "M19 12H5M11 6l-6 6 6 6",
+  gift: "M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7C10 3 6 4 7.5 6.5 8.5 7 12 7 12 7zm0 0c2-4 6-3 4.5-.5C15.5 7 12 7 12 7z",
+  cam: "M3 8h4l2-3h6l2 3h4v12H3zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z",
+  lock: "M5 11h14v10H5zM8 11V8a4 4 0 0 1 8 0v3",
+  qr: "M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2v2M18 18h2v2h-2",
+  refresh: "M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4",
+  hint: "M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z",
+  edit: "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
+  clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2"
+};
+var I = (n, cls = "i") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON_PATHS[n]}"/></svg>`;
+
+/* Emojis: a cluster regex that keeps ZWJ families, skin tones, flags and variation selectors together. */
+var EMRE = /\p{RI}\p{RI}|\p{Extended_Pictographic}(\p{EMod}|\u{FE0F})?(\u{200D}\p{Extended_Pictographic}(\p{EMod}|\u{FE0F})?)*/gu;
+var EM = [..."😀😂😍😎🤓😴🤪😇🥳🤗🤭😋🤩😜🥰🙈🐶🐱🐰🐼🐷🐸🐔🦋🐝🐟🐯🦄🌸🌻🌵🌈🔥⭐🌙☕🧋🍜🍕🍰🍫🍦🍉🥭🍓🍔🍗🦐🍺🎂🎤🎸🎧🎬🎮📚📸🎨💃🕺⚽🏸🏊🚴🎣🛵🚗🏖🏠🪴💄👗👠👓🎀💍💰💪🧘🛒📱👶👑💎💖🎁🎄🎅⛄"];
+
+/* Sound: generated with Web Audio, no files. */
+var SOUND = { on: true, ac: null };
+try { SOUND.on = localStorage.getItem("oss-sound") !== "off"; } catch (e) {}
+function beep(f, d, w) {
+  d = d || .12; w = w || 0;
+  if (!SOUND.on) return;
+  try {
+    SOUND.ac = SOUND.ac || new AudioContext();
+    var a = SOUND.ac, o = a.createOscillator(), v = a.createGain(), t = a.currentTime + w;
+    o.type = "triangle"; o.frequency.value = f;
+    v.gain.setValueAtTime(.22, t); v.gain.exponentialRampToValueAtTime(.001, t + d);
+    o.connect(v).connect(a.destination); o.start(t); o.stop(t + d + .02);
+  } catch (e) {}
+}
+var tune = (a, step = .13, d = .3) => a.forEach((f, i) => beep(f, d, i * step));
+var SFX = {
+  pick: () => tune([520, 660]), elf: () => tune([700, 520, 700, 390], .14), win: () => tune([523, 659, 784, 1046]), lose: () => tune([392, 523]),
+  open: () => tune([440, 554, 659], .08, .18), tick: l => beep(l < 4 ? 880 : 600, .09), out: () => tune([330, 262], .18, .4),
+  first: () => tune([523, 659, 784]), end: () => tune([523, 659, 784, 1046, 784, 1046, 1318], .14, .35)
+};
+
+/* Calls a database function on Supabase (PostgREST RPC). Settings come from config.js. */
+async function api(fn, args) {
+  var c = window.OSS_CONFIG || {};
+  if (!c.url || !c.key || /YOUR-/.test(c.url + c.key)) throw new Error("Trang chưa được nối với cơ sở dữ liệu (config.js). Hãy báo ban tổ chức.");
+  var r;
+  try {
+    r = await fetch(c.url.replace(/\/+$/, "") + "/rest/v1/rpc/" + fn, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", apikey: c.key, Authorization: "Bearer " + c.key },
+      body: JSON.stringify(args || {})
+    });
+  } catch (e) { throw new Error("Chưa kết nối được. Kiểm tra mạng rồi thử lại."); }
+  var t = await r.text(), j = null;
+  try { j = t ? JSON.parse(t) : null; } catch (e) {}
+  if (!r.ok) throw new Error((j && j.message) || "Có lỗi (" + r.status + "). Hãy thử lại.");
+  return j;
+}
+/* Guest sign-up flow. Used by the real guest page and, with a fake backend, by the demo.
+ * backend: { find(name) -> {kq, ten, emoji, why}, confirm(name, emojis) -> {ten, c, codename, emoji} }
+ * opts: { root, storeKey, onStep(step, state) }
+ */
+function GuestUI(backend, opts) {
+  var root = opts.root;
+  var st = { step: "name", name: "", found: null, e: [], busy: false, err: "", res: null };
+  if (opts.storeKey) {
+    try { var saved = JSON.parse(localStorage.getItem(opts.storeKey)); if (saved && Number.isInteger(saved.c)) { st.res = saved; st.step = "done"; } } catch (e) {}
+  }
+
+  var STEPS = [
+    ["#ffc94a", "Nhập họ tên đầy đủ", "Hệ thống tìm bạn trong danh sách Secret Santa."],
+    ["#8fd6a4", "Xem 3 emoji gợi ý", "Emoji được chọn theo tên bạn. Giữ nguyên hoặc đổi tùy thích, rồi xác nhận."],
+    ["#ff9eb5", "Nhận mật danh bí mật", "Chụp màn hình và giữ bí mật. 12:30 trò chơi bắt đầu!"]
+  ];
+  var head = (t, sub) => `<header class="c"><h1>${t}</h1>${sub ? `<p class="sub">${sub}</p>` : ""}</header>`;
+
+  function go(step) { st.step = step; st.err = ""; render(); scrollTo(0, 0); }
+  function say(t) { st.err = t; var e = root.querySelector(".err"); if (e) e.textContent = t; }
+
+  function screenName() {
+    return `${head("Operation Secret Santa", "Bí mật ở Xưởng May Giáng Sinh")}${line()}
+    <section class="how" aria-labelledby="how"><h2 id="how">3 bước đăng ký</h2><ol>${STEPS.map(([b, t, d], i) => `<li><span class="btn-num" style="--b:${b}" aria-hidden="true">${i + 1}</span><div><h3>${t}</h3><p>${d}</p></div></li>`).join("")}</ol></section>
+    <form class="form" data-f="find" novalidate><div class="field"><label for="nm">Họ và tên đầy đủ</label>
+      <p class="hint" id="nmh">Gõ có dấu, ví dụ: Nguyễn Thị Thu Thủy</p>
+      <input id="nm" maxlength="60" autocomplete="name" autocapitalize="words" enterkeyhint="go" aria-describedby="nmh" value="${esc(st.name)}" placeholder="Họ và tên của bạn"></div>
+      <p class="err" role="status" aria-live="polite">${esc(st.err)}</p>
+      <button class="go" type="submit" ${st.busy ? "disabled" : ""}>${st.busy ? "Đang tìm…" : `Tiếp tục ${I("arrow")}`}</button></form>`;
+  }
+  function tiles(e) { return `<div class="em">${e.map(x => `<span>${esc(x)}</span>`).join("")}</div>`; }
+  function screenFound() {
+    var f = st.found;
+    return `${head(`Chào ${esc(f.ten)}!`, "Bạn có trong danh sách Secret Santa.")}
+    <section class="card c"><p class="k">3 emoji gợi ý cho bạn</p>${tiles(f.emoji)}${f.why ? `<p class="why">Giải mã: ${esc(f.why)}</p>` : ""}</section>
+    <p class="lead">Tối nay, 3 emoji này là manh mối để người nhận quà đoán ra bạn. Bạn có thể giữ nguyên hoặc đổi theo ý thích.</p>
+    <div class="acts"><button class="go" data-a="keep">${I("check")} Giữ 3 emoji này</button><button class="btn" data-a="change">${I("edit")} Đổi emoji</button></div>
+    <p class="c"><button class="link" data-a="again">Không phải tôi? Nhập lại tên</button></p>`;
+  }
+  function screenNotFound() {
+    return `${head("Chưa tìm thấy tên này", "")}
+    <section class="card"><p class="lead" style="margin:0">Không có “${esc(st.name)}” trong danh sách. Hãy kiểm tra lại dấu và họ tên đầy đủ.</p></section>
+    <p class="lead">Nếu bạn chắc chắn tên đúng, bạn vẫn có thể tham gia và tự chọn 3 emoji.</p>
+    <div class="acts"><button class="go" data-a="again">${I("edit")} Nhập lại tên</button><button class="btn" data-a="newcomer">Tham gia với tên này</button></div>`;
+  }
+  function screenAlready() {
+    return `${head("Bạn đã xác nhận rồi", "")}
+    <section class="card"><p class="lead" style="margin:0">${esc(st.name)} đã xác nhận tham gia trước đó. Nếu bạn quên mật danh hoặc có nhầm lẫn, hãy hỏi MC.</p></section>
+    <div class="acts"><button class="btn" data-a="again">${I("back")} Nhập tên khác</button></div>`;
+  }
+  function screenPick() {
+    var f = st.found, full = st.e.length >= 3, set = new Set(st.e);
+    return `${head("Chọn 3 emoji", "Chọn emoji mà đồng nghiệp nhìn vào có thể đoán ra bạn.")}
+    <div class="field"><p class="lbl" id="eml">Emoji của bạn <span class="count">${st.e.length}/3</span></p>
+      <div class="slots" role="group" aria-labelledby="eml">${[0, 1, 2].map(i => st.e[i] ? `<button type="button" class="slot" data-a="rm" data-v="${i}" aria-label="Emoji ${i + 1}: ${esc(st.e[i])}. Chạm để bỏ">${esc(st.e[i])}</button>` : `<span class="slot empty" aria-label="Ô ${i + 1} còn trống">${i + 1}</span>`).join("")}</div>
+      <p class="hint">Chạm vào ô đã chọn để bỏ. Chạm emoji bên dưới để thêm.</p>
+      <div class="pick${full ? " full" : ""}" role="group" aria-label="Bảng emoji">${EM.map(x => `<button type="button" data-a="em" data-v="${x}" aria-label="Chọn ${x}" aria-pressed="${set.has(x)}">${x}</button>`).join("")}</div>
+      <div class="kb"><label for="kb" class="hint">Không thấy emoji ưng ý? Gõ từ bàn phím điện thoại:</label><input id="kb" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Bấm vào đây rồi chọn emoji"></div></div>
+    <p class="err" role="status" aria-live="polite">${esc(st.err)}</p>
+    <div class="acts"><button class="go" data-a="review" ${full ? "" : "disabled"}>${full ? `Xong, xem lại ${I("arrow")}` : `Còn thiếu ${3 - st.e.length} emoji`}</button>
+    ${f && f.emoji.length ? `<button class="btn" data-a="usesug">Dùng lại emoji gợi ý</button>` : ""}</div>`;
+  }
+  function screenConfirm() {
+    return `${head("Xác nhận tham gia", "Kiểm tra lại trước khi gửi.")}
+    <section class="card c"><p class="k">Người tham gia</p><h2>${esc(st.found ? st.found.ten : st.name)}</h2>${tiles(st.e)}</section>
+    <p class="lead">Sau khi xác nhận, bạn sẽ có tên trong danh sách chơi lúc 12:30 và không đổi emoji được nữa.</p>
+    <p class="err" role="status" aria-live="polite">${esc(st.err)}</p>
+    <div class="acts"><button class="go" data-a="send" ${st.busy ? "disabled" : ""}>${st.busy ? "Đang gửi…" : `${I("check")} Xác nhận tham gia`}</button><button class="btn" data-a="back">${I("back")} Quay lại</button></div>`;
+  }
+  function screenDone() {
+    var r = st.res;
+    return `${head("Mật danh của bạn", "")}
+    <section class="card c result">${av(r.c)}<p class="k">Tối nay, ${esc(r.ten)} là</p><h2>${codeHTML(r.c)}</h2>${tiles(r.emoji)}</section>
+    <div class="shot" role="note">${I("cam", "i big")}<p><b>Chụp màn hình ngay!</b>Giữ bí mật đến phút trao quà.</p></div>
+    <div class="next"><p>${I("gift", "i gold")}<span>Đặt quà của bạn lên bàn quà chung. Quà không cần ghi tên.</span></p>
+    <p>${I("clock", "i gold")}<span>12:30 trò chơi bắt đầu. Khi mật danh và 3 emoji này hiện lên màn hình, bạn chính là Secret Santa bước ra trao quà.</span></p></div>
+    ${opts.demoDone ? opts.demoDone() : `<p class="c"><button class="link" data-a="other">Đăng ký cho người khác trên máy này</button></p>`}`;
+  }
+
+  function render() {
+    var s = { name: screenName, found: screenFound, notfound: screenNotFound, already: screenAlready, pick: screenPick, confirm: screenConfirm, done: screenDone }[st.step];
+    root.innerHTML = s();
+    if (opts.onStep) opts.onStep(st.step, st);
+  }
+
+  async function find() {
+    var n = root.querySelector("#nm");
+    st.name = n.value.trim().replace(/\s+/g, " ");
+    if (!st.name) { say("Bạn chưa nhập họ tên."); n.focus(); return; }
+    st.busy = true; render();
+    try {
+      var r = await backend.find(st.name);
+      st.busy = false;
+      if (r.kq === "co") { st.found = r; st.e = r.emoji.slice(); go(r.emoji.length ? "found" : "pick"); }
+      else if (r.kq === "khong") { st.found = null; st.e = []; go("notfound"); }
+      else if (r.kq === "da") { st.name = r.ten; go("already"); }
+      else { st.err = "Có nhiều người trùng tên này. Hãy gõ đầy đủ có dấu."; render(); }
+    } catch (x) { st.busy = false; st.err = x.message || "Chưa kết nối được. Bạn thử lại nhé."; render(); }
+  }
+  async function send() {
+    if (st.busy) return;
+    st.busy = true; st.err = ""; render();
+    try {
+      var r = await backend.confirm(st.found ? st.found.ten : st.name, st.e);
+      st.busy = false; st.res = r;
+      if (opts.storeKey) try { localStorage.setItem(opts.storeKey, JSON.stringify(r)); } catch (x) {}
+      SFX.first();
+      go("done");
+    } catch (x) { st.busy = false; st.err = x.message || "Chưa gửi được. Bạn thử lại nhé."; render(); }
+  }
+  function addEm(x) {
+    if (st.e.length >= 3) { say("Đủ 3 emoji rồi. Chạm vào một ô phía trên để bỏ bớt."); return; }
+    if (st.e.indexOf(x) < 0) st.e.push(x);
+    var y = scrollY; render(); scrollTo(0, y);
+  }
+
+  var ACT = {
+    keep() { go("confirm"); }, change() { go("pick"); }, review() { if (st.e.length === 3) go("confirm"); },
+    usesug() { st.e = st.found.emoji.slice(); var y = scrollY; render(); scrollTo(0, y); },
+    back() { go(st.found && st.found.emoji.join("") === st.e.join("") ? "found" : "pick"); },
+    again() { st.found = null; st.e = []; go("name"); var n = root.querySelector("#nm"); if (n) n.focus(); },
+    newcomer() { st.found = null; st.e = []; go("pick"); },
+    em(v) { var i = st.e.indexOf(v); if (i >= 0) { st.e.splice(i, 1); var y = scrollY; render(); scrollTo(0, y); } else addEm(v); },
+    rm(v) { st.e.splice(+v, 1); var y = scrollY; render(); scrollTo(0, y); },
+    send: send,
+    other() { st = { step: "name", name: "", found: null, e: [], busy: false, err: "", res: null }; if (opts.storeKey) try { localStorage.removeItem(opts.storeKey); } catch (x) {} go("name"); }
+  };
+  root.addEventListener("click", e => { var b = e.target.closest("[data-a]"); if (b && !b.disabled && ACT[b.dataset.a]) { e.preventDefault(); ACT[b.dataset.a](b.dataset.v); } });
+  root.addEventListener("submit", e => { e.preventDefault(); if (e.target.dataset.f === "find") find(); });
+  root.addEventListener("input", e => {
+    if (e.target.id === "kb") { var m = e.target.value.match(EMRE) || []; if (m.length) { e.target.value = ""; m.forEach(addEm); var k = root.querySelector("#kb"); if (k) k.focus(); } }
+    if (e.target.id === "nm") st.name = e.target.value;
+  });
+  render();
+  return { state: st, render: render, reset: ACT.other };
+}
+GuestUI({
+  find: function (name) { return api("find_guest", { p_key: GAME.nameKey(name) || GAME.nameAlias(name), p_name: name }); },
+  confirm: function (name, emojis) { return api("confirm_guest", { p_key: GAME.nameKey(name) || GAME.nameAlias(name), p_name: name, p_emoji: emojis }); }
+}, { root: document.getElementById("app"), storeKey: "oss-xac-nhan" });
+</script></body></html>

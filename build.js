@@ -1,12 +1,14 @@
-/* Builds dist/Code.gs, the one file to paste into Google Apps Script.
+/* Builds the website into docs/ for GitHub Pages.
  * Run: node build.js
- * Every non-ASCII character becomes an escape (\uXXXX, or \u{...} for emojis),
- * so Code.gs is pure ASCII and the Apps Script editor cannot mangle it.
- * Also writes .build/*.html (the assembled pages) for local testing.
+ *   docs/index.html  sign-up page (the QR code)
+ *   docs/mc.html     MC screen (needs the MC password)
+ *   docs/demo.html   demo with a step-by-step guide (no database)
+ *   docs/config.js   your Supabase address and public key: created once, never overwritten
  */
 const fs = require("fs");
 const path = require("path");
 const SRC = path.join(__dirname, "src");
+const OUT = path.join(__dirname, "docs");
 
 function include(file, seen = []) {
   if (seen.includes(file)) throw new Error("include loop: " + file);
@@ -14,51 +16,22 @@ function include(file, seen = []) {
   return text.replace(/\/\*@include ([\w./-]+)\*\//g, (_, f) => include(f, seen.concat(file)).replace(/\s+$/, ""));
 }
 
-function jsString(s) {
-  let out = "";
-  for (const ch of s) {
-    const o = ch.codePointAt(0);
-    if (ch === "\\") out += "\\\\";
-    else if (ch === '"') out += '\\"';
-    else if (o < 0x20) out += JSON.stringify(ch).slice(1, -1);
-    else if (o < 0x7f) out += ch;
-    else if (o <= 0xffff) out += "\\u" + o.toString(16).padStart(4, "0");
-    else out += "\\u{" + o.toString(16).toUpperCase() + "}";
-  }
-  return '"' + out + '"';
-}
-/* Escapes non-ASCII inside JS source (they only appear in strings, regexes and comments). */
-function asciiSource(s) {
-  let out = "";
-  for (const ch of s) {
-    const o = ch.codePointAt(0);
-    out += o < 0x7f ? ch : o <= 0xffff ? "\\u" + o.toString(16).padStart(4, "0") : "\\u{" + o.toString(16).toUpperCase() + "}";
-  }
-  return out;
-}
-function pageArray(name, html) {
-  return `var ${name} = [\n` + html.replace(/\s+$/, "").split("\n").map(jsString).join(",\n") + "\n];\n";
+const CONFIG = `/* Fill in from Supabase: Project Settings -> API (or Data API).
+ * url: the Project URL.  key: the "anon" / "publishable" public key (safe to publish; never the service_role / secret key). */
+window.OSS_CONFIG = {
+  url: "https://YOUR-PROJECT.supabase.co",
+  key: "YOUR-ANON-KEY"
+};
+`;
+
+function build(out = OUT) {
+  fs.mkdirSync(out, { recursive: true });
+  const pages = { "index.html": "guest.html", "mc.html": "mc.html", "demo.html": "demo.html" };
+  for (const [to, from] of Object.entries(pages)) fs.writeFileSync(path.join(out, to), include(from));
+  if (!fs.existsSync(path.join(out, "config.js"))) fs.writeFileSync(path.join(out, "config.js"), CONFIG);
+  fs.writeFileSync(path.join(out, ".nojekyll"), "");
+  return Object.keys(pages);
 }
 
-function build() {
-  const pages = { TRANG_KHACH: include("guest.html"), TRANG_MC: include("mc.html"), TRANG_DEMO: include("demo.html") };
-  const parts = [
-    asciiSource(include("server.gs")),
-    "\n/* ===== game rules (src/game.js) ===== */\n" + asciiSource(include("game.js")),
-    "\n/* ===== pages (src/*.html), generated: do not edit here ===== */\n",
-    ...Object.entries(pages).map(([k, v]) => pageArray(k, v))
-  ];
-  const gs = parts.join("\n");
-  if (/[^\x00-\x7f]/.test(gs)) throw new Error("non-ASCII character left in Code.gs");
-  fs.mkdirSync(path.join(__dirname, "dist"), { recursive: true });
-  fs.writeFileSync(path.join(__dirname, "dist", "Code.gs"), gs);
-  fs.mkdirSync(path.join(__dirname, ".build"), { recursive: true });
-  for (const [k, v] of Object.entries(pages)) fs.writeFileSync(path.join(__dirname, ".build", k + ".html"), v);
-  return gs;
-}
-
-if (require.main === module) {
-  const gs = build();
-  console.log(`Wrote dist/Code.gs (${Math.round(gs.length / 1024)} KB)`);
-}
-module.exports = { build };
+if (require.main === module) console.log("Wrote docs/: " + build().join(", ") + ", config.js");
+module.exports = { build, include };
