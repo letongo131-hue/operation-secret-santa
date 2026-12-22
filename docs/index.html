@@ -337,7 +337,11 @@ async function api(fn, args) {
       headers: Object.assign({ "Content-Type": "application/json", apikey: c.key }, /^eyJ/.test(c.key) ? { Authorization: "Bearer " + c.key } : {}),
       body: JSON.stringify(args || {})
     });
-  } catch (e) { throw new Error("Chưa kết nối được. Kiểm tra mạng rồi thử lại."); }
+  } catch (e) {
+    console.error("Supabase call failed:", fn, c.url, e);
+    var host = String(c.url).replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+    throw new Error("Chưa kết nối được tới " + host + ". Kiểm tra mạng rồi thử lại.");
+  }
   var t = await r.text(), j = null;
   try { j = t ? JSON.parse(t) : null; } catch (e) {}
   if (!r.ok) throw new Error((j && j.message) || "Có lỗi (" + r.status + "). Hãy thử lại.");
