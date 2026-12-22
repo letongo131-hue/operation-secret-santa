@@ -16,8 +16,10 @@ function include(file, seen = []) {
   return text.replace(/\/\*@include ([\w./-]+)\*\//g, (_, f) => include(f, seen.concat(file)).replace(/\s+$/, ""));
 }
 
-const CONFIG = `/* Fill in from Supabase: Project Settings -> API (or Data API).
- * url: the Project URL.  key: the "anon" / "publishable" public key (safe to publish; never the service_role / secret key). */
+const CONFIG = `/* Fill in from Supabase (README.md, "Find your keys").
+ * url: the Project URL, like https://abcdefgh.supabase.co
+ * key: the Publishable key (sb_publishable_...) or the legacy "anon public" key (eyJ...).
+ * Both are meant to be public. Never paste the Secret key or the service_role key here. */
 window.OSS_CONFIG = {
   url: "https://YOUR-PROJECT.supabase.co",
   key: "YOUR-ANON-KEY"

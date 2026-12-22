@@ -30,7 +30,13 @@ People not on the list can still join with their own name and emojis. The MC can
    update settings set mc_hash = extensions.crypt('your-password', extensions.gen_salt('bf')) where id = 1;
    ```
 
-5. Open **Project Settings → API** (or **Data API**). Copy the **Project URL** and the **anon / publishable** key. (Never use the `service_role` / secret key on the website.)
+5. **Find your keys** (see below) and keep the Project URL and the public key for the next part.
+
+#### Find your keys
+
+- **Project URL:** in your project, press **Connect** at the top, or open **Project Settings → Data API**. It looks like `https://abcdefgh.supabase.co`.
+- **Public key:** open **Project Settings → API Keys**. Copy the **Publishable key** (starts with `sb_publishable_`). If you only see the **Legacy API keys** tab, copy the **anon public** key (starts with `eyJ`). Either works.
+- **Never** use the **Secret key** (`sb_secret_…`) or the **service_role** key on the website: they skip every protection.
 
 ### 2. The website (GitHub Pages)
 

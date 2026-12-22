@@ -77,7 +77,8 @@ async function api(fn, args) {
   try {
     r = await fetch(c.url.replace(/\/+$/, "") + "/rest/v1/rpc/" + fn, {
       method: "POST",
-      headers: { "Content-Type": "application/json", apikey: c.key, Authorization: "Bearer " + c.key },
+      // New "publishable" keys go only in the apikey header; old "anon" keys (JWTs, starting with eyJ) also as a Bearer token.
+      headers: Object.assign({ "Content-Type": "application/json", apikey: c.key }, /^eyJ/.test(c.key) ? { Authorization: "Bearer " + c.key } : {}),
       body: JSON.stringify(args || {})
     });
   } catch (e) { throw new Error("Chưa kết nối được. Kiểm tra mạng rồi thử lại."); }
