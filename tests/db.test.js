@@ -67,6 +67,7 @@ t("the web role cannot touch the tables or the private helpers", async () => {
   await fails(pool.query("insert into registrations (key, name, code, emoji) values ('x','x',1,'{a,b,c}')"), /permission denied/);
   await fails(rpc("oss_register", { p_key: "x", p_name: "X", p_emoji: ["🎄", "🎅", "⛄"], p_note: "" }), /permission denied/);
   await fails(rpc("oss_check_mc", { p_pass: "x" }), /permission denied/);
+  await fails(rpc("oss_notify", { p_event: "x" }), /permission denied/);
 });
 
 t("a guest finds only their own suggestion, by full name, without accents, or by nickname", async () => {
@@ -122,6 +123,7 @@ t("the MC functions need the password", async () => {
   await fails(rpc("mc_load", { p_pass: "sai" }), /Sai mật khẩu/);
   await fails(rpc("mc_save", { p_pass: "", p_state: { absent: [], game: null, undo: [] }, p_version: 0 }), /Sai mật khẩu/);
   await fails(rpc("mc_add", { p_pass: "sai", p_key: "a", p_name: "A", p_emoji: [] }), /Sai mật khẩu/);
+  await fails(rpc("mc_remove", { p_pass: "sai", p_key: "a" }), /Sai mật khẩu/);
   const d = await rpc("mc_load", { p_pass: PASS });
   assert.strictEqual(d.listTotal, LIST.length);
   assert.strictEqual(d.waiting.length, LIST.length);
@@ -159,12 +161,19 @@ t("full event: confirmations, late guest, absence, a whole game, restart in the 
   let m = await mcLoad();
   const total = m.D.players.length;
   assert.strictEqual(m.D.waiting.length, LIST.length - total);
-  await mcStep(m, st => { st.absent.push(m.D.players[0].id); });
-  m = await mcLoad();  // as the MC page does before starting
-  await mcStep(m, st => {
-    const abs = new Set(st.absent);
-    GAME.start(st, m.D.players.filter(p => !abs.has(p.id)).map(p => ({ name: p.name, c: p.c, e: p.e, why: p.why, dept: p.dept })));
-  });
+  // someone is absent: the MC sends them back to "not yet confirmed"; they can confirm again
+  const gone = m.D.players[0];
+  await rpc("mc_remove", { p_pass: PASS, p_key: gone.id });
+  m = await mcLoad();
+  assert.strictEqual(m.D.players.length, total - 1);
+  assert.ok(m.D.waiting.includes(gone.name) || !LIST.some(r => r[1] === gone.name), "back in the not-yet-confirmed list");
+  assert.strictEqual((await rpc("find_guest", { p_key: key(gone.name), p_name: gone.name })).kq !== "da", true, "they can sign up again");
+  await rpc("mc_remove", { p_pass: PASS, p_key: "khong co ai" });  // removing nobody is harmless
+  // the MC chooses who opens the game
+  const opener = m.D.players[3];
+  await mcStep(m, st => GAME.start(st, m.D.players.map(p => ({ name: p.name, c: p.c, e: p.e, why: p.why, dept: p.dept })), undefined, 3));
+  assert.strictEqual(m.S.game.ps[m.S.game.first].name, opener.name, "the chosen player opens");
+  await fails(rpc("mc_remove", { p_pass: PASS, p_key: opener.id }), /đang diễn ra/);
   await fails(rpc("find_guest", { p_key: key(skipped[1][1]), p_name: skipped[1][1] }), /đã bắt đầu/);
   await fails(rpc("confirm_guest", { p_key: key(skipped[1][1]), p_name: skipped[1][1], p_emoji: emo(skipped[1][2]) }), /đã bắt đầu/);
   await fails(rpc("mc_add", { p_pass: PASS, p_key: "ai moi", p_name: "Ai Mới", p_emoji: ["🎄", "🎅", "⛄"] }), /đang diễn ra/);
@@ -187,11 +196,11 @@ t("full event: confirmations, late guest, absence, a whole game, restart in the 
   }
   assert.strictEqual(turns, total - 1);
   assert.strictEqual(m.S.game.log.length, total - 1);
+  assert.strictEqual(m.S.game.log[0].p, m.S.game.first);
   assert.strictEqual(elves, GAME.elfCount(total - 1));
   assert.ok(whys > 0, "reveals decode suggested emojis");
   await mcStep(m, st => GAME.reset(st));
   m = await mcLoad();
   assert.strictEqual(m.S.game, null);
-  assert.strictEqual(m.D.players.length, total, "confirmations are kept after a reset");
-  assert.strictEqual(m.S.absent.length, 1, "absences are kept after a reset");
+  assert.strictEqual(m.D.players.length, total - 1, "confirmations are kept after a reset");
 });

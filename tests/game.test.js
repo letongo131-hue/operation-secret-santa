@@ -113,3 +113,14 @@ test("codenames match the 64-name scheme", () => {
   assert.strictEqual(GAME.codename(63), "Điệp viên Chiếc Vớ Tinh Nghịch");
   assert.strictEqual(new Set(Array.from({ length: 64 }, (_, c) => GAME.codename(c))).size, 64);
 });
+
+test("the MC can choose who opens", () => {
+  const r = rng(9);
+  for (let k = 0; k < 6; k++) {
+    const st = { game: null, undo: [] };
+    const g = GAME.start(st, players(6), r, k);
+    assert.strictEqual(g.first, k); assert.strictEqual(g.cur, k);
+    while (g.phase !== "end") { GAME.choose(st, null, r); GAME.answer(st, true); GAME.next(st); }
+    assert.strictEqual(g.log[5].s, k, "the chosen opener's gift is still given last");
+  }
+});

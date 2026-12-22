@@ -99,7 +99,20 @@ begin
   kept := s.key is not null and s.emoji = p_emoji;
   insert into registrations (key, name, code, emoji, kept, note)
   values (k, nm, c, p_emoji, kept, coalesce(nullif(p_note, ''), case when s.key is null then 'Ngoài danh sách' else '' end));
+  perform oss_notify('confirmed');
   return jsonb_build_object('ten', nm, 'c', c, 'emoji', to_jsonb(p_emoji));
+end $$;
+
+-- Tells open MC screens that the list changed (Supabase Realtime, public channel "oss-lobby").
+-- Carries no names. Does nothing on a plain PostgreSQL without Realtime.
+create or replace function oss_notify(p_event text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if to_regprocedure('realtime.send(jsonb,text,text,boolean)') is not null then
+    execute 'select realtime.send($1, $2, $3, false)'
+      using jsonb_build_object('at', now()), p_event, 'oss-lobby';
+  end if;
+exception when others then null;  -- a notification must never block a confirmation
 end $$;
 
 create or replace function oss_check_mc(p_pass text) returns void
@@ -184,10 +197,20 @@ begin
   return oss_register(p_key, p_name, p_emoji, 'MC thêm');
 end $$;
 
+-- Sends a confirmed person back to "not yet confirmed" (they can scan and confirm again).
+create or replace function mc_remove(p_pass text, p_key text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  perform oss_check_mc(p_pass);
+  if oss_started() then raise exception 'Trò chơi đang diễn ra. Hãy chơi lại từ đầu nếu muốn bỏ người.'; end if;
+  delete from registrations where key = p_key;
+  perform oss_notify('removed');
+end $$;
+
 -- Who may call what: guests (anon) call the guest and MC functions; the helpers stay private.
 revoke execute on all functions in schema public from public, anon, authenticated;
 grant execute on function find_guest(text, text), confirm_guest(text, text, text[]),
-  mc_load(text), mc_save(text, jsonb, int), mc_add(text, text, text, text[]) to anon, authenticated;
+  mc_load(text), mc_save(text, jsonb, int), mc_add(text, text, text, text[]), mc_remove(text, text) to anon, authenticated;
 
 -- ===== MC password: change the text, then run just this line (again whenever you want a new password) =====
 -- update settings set mc_hash = extensions.crypt('DOI-MAT-KHAU-O-DAY', extensions.gen_salt('bf')) where id = 1;

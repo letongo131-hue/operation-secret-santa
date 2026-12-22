@@ -22,7 +22,7 @@ People not on the list can still join with their own name and emojis. The MC can
 ### 1. The database (Supabase)
 
 1. Go to supabase.com, **Sign in with GitHub**, and create a new project (free plan; pick the Singapore region; save the database password somewhere, you will not need it here).
-2. Open **SQL Editor → New query**, paste the whole of `supabase/setup.sql`, and press **Run**.
+2. Open **SQL Editor → New query**, paste the whole of `supabase/setup.sql`, and press **Run**. Run it again after every update of this project: it keeps sign-ups, the list and the password.
 3. New query again: paste `supabase/danh-sach.sql` (your list, made from `data/danh-sach.tsv`) and **Run**. For a rehearsal you can use `supabase/danh-sach-mau.sql` (12 invented people) instead.
 4. Set the MC password: new query, paste this line with your own password, and **Run**:
 
@@ -51,20 +51,22 @@ To change the list later, edit `data/danh-sach.tsv`, run `node tools/list-to-sql
 
 ## At 12:30 (MC)
 
-- Open `…/mc.html` on the projector laptop and press F11. The list of confirmed people updates every 15 seconds. **Chưa xác nhận** shows who on the list has not confirmed yet.
-- Click names to mark people absent. Press **Quay chọn người mở màn**.
-- Each turn: the player picks a button (or **Chọn ngẫu nhiên**) → **Mở 3 emoji và đếm 10 giây** → optional **Gợi ý bộ phận** → **Đoán đúng** or **Chưa đúng** → the reveal shows the Santa and decodes the emoji riddle → the Santa hands over the gift → next.
+- Open `…/mc.html` on the projector laptop and press F11. The lobby shows the sign-up QR code, everyone who has confirmed (as Christmas ornament tags) and who on the list has not. It updates the moment someone confirms, with a "Chào mừng … đã gia nhập!" greeting.
+- Someone absent or confirmed by mistake: click their name and confirm. They go back to "Chưa xác nhận" and can scan again to rejoin.
+- Press **Bắt đầu trò chơi**. A 6-step walkthrough plays one example turn with "Hiếu Thứ Hai" so you can explain the rules to the room (→ and ← keys also work). Then choose who opens: **Quay ngẫu nhiên**, or click a name.
+- Each turn: the player picks a button (or **Chọn ngẫu nhiên**) → **Mở 3 emoji và đếm 10 giây** → at 5 seconds left the department hint appears by itself → **Đoán đúng** or **Chưa đúng** → the reveal shows the Santa and decodes the emoji riddle → the Santa hands over the gift → next.
 - **Quay lại** undoes one step. **Chơi lại từ đầu** (press twice) clears the game but keeps every confirmation.
 - Every step is saved in the database. If the laptop or browser restarts, open the MC screen again: it resumes on the same turn. Keep only one MC screen open; a second one is refused if it is out of date.
 
-The start screen shows names only. Codenames and emojis appear only during a turn.
+The lobby shows names only. Codenames and emojis appear only during a turn.
 
 ## Good to know
 
 - **Internet is needed** on the MC laptop and on guests' phones. Have a phone hotspot ready.
+- **Instant lobby updates** use Supabase Realtime (public broadcast channel `oss-lobby`, which carries no names). It is on by default. If the lobby only updates once a minute, check **Project Settings → Realtime** and allow public access.
 - **Supabase pauses free projects after a week without use.** Open your project in Supabase the day before the event (and run a test sign-up) to wake it.
 - **Suggested emojis can be peeked:** someone who types a colleague's full name before that colleague confirms will see their suggestion. Ask people to type only their own name.
-- **What the public can and cannot do:** the website's key only allows the five game functions. Guests cannot read the list or other people's sign-ups. The MC functions need the password. The game rules run in the MC's browser, so the MC laptop holds the answers: do not open its developer tools on the projector.
+- **What the public can and cannot do:** the website's key only allows the six game functions. Guests cannot read the list or other people's sign-ups. The MC functions need the password. The game rules run in the MC's browser, so the MC laptop holds the answers: do not open its developer tools on the projector.
 - **Your real list stays private:** `data/danh-sach.tsv` and `supabase/danh-sach.sql` are in `.gitignore`, so they never go to GitHub. They live only on your computer and in Supabase.
 - **Windows** shows some emojis differently and country flags as two letters. Check the MC laptop before the day.
 - Sign-up closes automatically when the MC starts the game. After that, add people from the MC screen (reset first).

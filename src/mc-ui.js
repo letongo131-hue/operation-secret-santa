@@ -1,8 +1,10 @@
-/* MC page: the server owns the game; this page shows it and sends actions. Needs game.js and shared.js. */
+/* MC page. The database keeps confirmations and the saved game; this page runs the rules. Needs game.js and shared.js. */
 (function () {
 var V = null, busy = false, arm = false, armT = null, msg = "";
-var opened = null, left = 10, tm = null, spinning = false, lastKey = "", hintFor = null, poll = null;
-var elfSeen = new Set(), onQueue = Promise.resolve();
+var opened = null, left = 10, tm = null, spinning = false, lastKey = "", poll = null, stopLive = null, liveT = null;
+var pre = null;          /* before the game: { mode: "guide", step } or { mode: "first" } */
+var seenIds = null, fresh = {};  /* who arrived since the last look, for the lobby greeting */
+var elfSeen = new Set();
 var PASS_KEY = "oss-mc";
 var pass = "";
 try { pass = sessionStorage.getItem(PASS_KEY) || ""; } catch (e) {}
@@ -13,22 +15,29 @@ function toast(t, ms) { var e = $("#toast"); e.textContent = t; e.hidden = false
    Every step is saved with a version number, so two open MC screens cannot overwrite each other. */
 var D = null, S = null, ver = 0;
 function setupView() {
-  var abs = new Set(S.absent || []);
-  var players = D.players.map(function (p) { return { id: p.id, name: p.name, on: !abs.has(p.id) }; });
-  return { phase: "setup", players: players, present: players.filter(function (p) { return p.on; }).length, waiting: D.waiting, listTotal: D.listTotal };
+  var players = D.players.map(function (p) { return { id: p.id, name: p.name }; });
+  return { phase: "setup", players: players, present: players.length, waiting: D.waiting, listTotal: D.listTotal };
 }
 function computeView() { V = S.game ? GAME.view(S) : setupView(); }
 async function load(p) {
   D = await api("mc_load", { p_pass: p || pass });
   S = D.state || {}; S.absent = S.absent || []; S.undo = S.undo || []; S.game = S.game || null;
   ver = D.version; computeView();
+  var ids = D.players.map(function (p) { return p.id; }), now = Date.now();
+  if (seenIds) {
+    var arrived = D.players.filter(function (p) { return !seenIds.has(p.id); });
+    arrived.forEach(function (p) { fresh[p.id] = now; });
+    if (arrived.length && V.phase === "setup" && !pre) greet(arrived.map(function (p) { return p.name; }));
+  }
+  seenIds = new Set(ids);
 }
 var LOCAL = {
-  vang(st, du) { if (st.game) throw new Error("Trò chơi đang diễn ra."); var i = st.absent.indexOf(du.id); if (i >= 0) st.absent.splice(i, 1); else st.absent.push(du.id); },
-  batDau(st) {
-    var abs = new Set(st.absent);
-    var ps = D.players.filter(function (p) { return !abs.has(p.id); }).map(function (p) { return { name: p.name, c: p.c, e: p.e, why: p.why, dept: p.dept }; });
-    GAME.start(st, ps);
+  batDau(st, du) {
+    var ps = D.players.map(function (p) { return { name: p.name, c: p.c, e: p.e, why: p.why, dept: p.dept }; });
+    var first = du.first ? D.players.findIndex(function (p) { return p.id === du.first; }) : -1;
+    if (du.first && first < 0) throw new Error("Người này vừa rời danh sách. Hãy chọn lại.");
+    st.absent = [];
+    GAME.start(st, ps, undefined, first >= 0 ? first : undefined);
     return { spin: ps.map(function (p) { return p.name; }) };
   },
   chon(st, du) { GAME.choose(st, du.num == null ? null : +du.num); },
@@ -62,7 +71,7 @@ function logout() { pass = ""; try { sessionStorage.removeItem(PASS_KEY); } catc
 
 /* ----- password gate ----- */
 function gate(err) {
-  clearInterval(poll);
+  clearInterval(poll); if (stopLive) { stopLive(); stopLive = null; }
   $("#bar").innerHTML = `<div class="brand">${av(9, "")}<span>Operation Secret Santa</span></div>`;
   $("#app").innerHTML = `<div class="stage"><div class="gate"><form id="gatef" class="card" novalidate>${I("lock", "i big")}
   <h1>Màn hình MC</h1><p>Nhập mật khẩu MC để điều khiển trò chơi.</p>
@@ -77,18 +86,39 @@ async function login() {
   try {
     await load(v);
     pass = v; try { sessionStorage.setItem(PASS_KEY, v); } catch (e) {}
-    startPoll(); render();
+    startLive(); render();
   } catch (e) { gate(e.message); }
 }
-/* While on the start screen, pick up new confirmations every 15 seconds. */
-function startPoll() {
+/* The lobby updates the moment someone confirms (a live message from the database).
+   A slow check every 60 seconds covers a dropped connection. */
+function lobbyIdle() { return V && V.phase === "setup" && !pre && !busy && !spinning && !$("dialog[open]"); }
+function startLive() {
+  if (!stopLive) stopLive = lobbyListen(function () {
+    clearTimeout(liveT);
+    liveT = setTimeout(function again() { if (lobbyIdle()) refresh(true); else if (V && V.phase === "setup") liveT = setTimeout(again, 1500); }, 300);
+  });
   clearInterval(poll);
-  poll = setInterval(function () { if (V && V.phase === "setup" && !busy && !spinning && !$("dialog[open]")) refresh(true); }, 15000);
+  poll = setInterval(function () { if (lobbyIdle()) refresh(true); }, 60000);
+}
+function greet(names) {
+  var g = $("#greet"); if (!g) return;
+  var t = names.length === 1 ? names[0] : names.slice(0, 2).join(", ") + (names.length > 2 ? ` và ${names.length - 2} người nữa` : "");
+  g.innerHTML = `${I("gift")}<span>Chào mừng <b>${esc(t)}</b> đã gia nhập!</span>`;
+  g.hidden = false; g.classList.remove("show"); void g.offsetWidth; g.classList.add("show");
+  tune([784, 988, 1175], .1, .25);
+  clearTimeout(greet.t); greet.t = setTimeout(function () { g.hidden = true; }, 4500);
 }
 
 /* ----- host bar ----- */
 function bar() {
   var g = V && V.phase !== "setup";
+  if (pre) {
+    $("#bar").innerHTML = `<div class="brand">${av(9, "")}<span>Operation Secret Santa</span></div>
+    <span class="stat">${pre.mode === "guide" ? "Hướng dẫn cách chơi" : "Chọn người mở màn"} · <b>${V.present}</b> điệp viên</span>
+    <button class="tool" data-a="lobby">${I("back")}Về sảnh chờ</button>
+    <button class="tool icon" data-a="sound" aria-label="${SOUND.on ? "Tắt âm thanh" : "Bật âm thanh"}">${I(SOUND.on ? "on" : "off")}</button>`;
+    return;
+  }
   var turn = g ? (V.phase === "reveal" || V.phase === "end" ? V.given : V.given + 1) : 0;
   $("#bar").innerHTML = `<div class="brand">${av(9, "")}<span>Operation Secret Santa</span></div>
   ${g ? `<span class="stat">Lượt <b>${turn}/${V.total}</b> · Đoán đúng <b>${V.wins}</b></span>
@@ -98,28 +128,88 @@ function bar() {
 }
 
 /* ----- screens ----- */
-var RULES = () => `<details class="rules"><summary>Luật chơi (MC đọc cho mọi người)</summary><ol>
-<li>Hệ thống quay ngẫu nhiên một người mở màn.</li>
-<li>Người chơi chọn một chiếc cúc áo có số, hoặc bấm chọn ngẫu nhiên.</li>
-<li>Màn hình hiện mật danh và 3 emoji của Secret Santa. Bạn có 10 giây và một lần đoán.</li>
-<li>Đoán đúng: Secret Santa bước ra trao quà, bạn nhận thêm một món quà nhỏ.</li>
-<li>Đoán chưa đúng: Secret Santa lộ diện và vẫn trao quà cho bạn.</li>
-<li>Secret Santa vừa trao quà là người chơi tiếp theo.</li>
-<li>Coi chừng yêu tinh nghịch ngợm! Cả buổi chơi nó sẽ lẻn vào tráo số ${GAME.elfCount(V.present || 0)} lần.</li></ol></details>`;
+var ORN = ["#ffc94a", "#8fd6a4", "#7cc6e8", "#ff9eb5", "#b9a5ee", "#ffa765"];
+var ornament = c => `<svg class="orn" viewBox="0 0 24 30" aria-hidden="true"><path d="M12 0v5" stroke="#ffc94a" stroke-width="1.6"/><rect x="8.5" y="4.5" width="7" height="4" rx="1.2" fill="#d9a441"/><circle cx="12" cy="18.5" r="10" fill="${c}"/><path d="M3.5 16.5q8.5 4 17 0" stroke="#fff8" stroke-width="1.6" fill="none"/><circle cx="8.5" cy="14.5" r="2.2" fill="#fff9"/></svg>`;
+function lights() {
+  var n = 26, cols = ["#ffc94a", "#8fd6a4", "#fffaf2", "#ff9eb5", "#7cc6e8"], pts = [], out = "";
+  for (var i = 0; i < n; i++) pts.push([12 + i * (1176 / (n - 1)), 10 + 9 * Math.sin(i * 1.1)]);
+  pts.forEach(function (q, i) {
+    out += `<g transform="translate(${q[0].toFixed(1)} ${q[1].toFixed(1)}) rotate(${(Math.cos(i * 1.1) * 18).toFixed(0)})"><rect x="-3.5" y="-1" width="7" height="6" rx="1.5" fill="#0b3a2f"/><path d="M0 4c-6 4-6 14 0 18 6-4 6-14 0-18z" fill="${cols[i % cols.length]}" class="bulb" style="animation-delay:${(i % 5) * .45}s"/></g>`;
+  });
+  return `<svg class="lights" viewBox="0 0 1200 44" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8${pts.map(q => ` L${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join("")} L1200 8" fill="none" stroke="#0b3a2f" stroke-width="2.5"/>${out}</svg>`;
+}
+var SNOW = Array.from({ length: 18 }, (_, i) => `<i style="left:${(i * 37 + 11) % 100}%;--d:${9 + (i * 7) % 9}s;--w:${(i * 3) % 7 + 5}px;animation-delay:-${((i * 1.7) % 9).toFixed(1)}s"></i>`).join("");
+function qrSvg(text) {
+  var q = qrcode(0, "M"); q.addData(text); q.make();
+  return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
+}
+var signupUrl = () => new URL("./", location.href).href;
 
+/* The waiting room: who has confirmed (ornament tags), who has not (dashed tags), the QR code and the start button. */
 function setup() {
-  var ps = V.players, waiting = V.waiting || [];
-  var waitBox = V.listTotal ? `<details class="waiting"><summary>Chưa xác nhận: ${waiting.length}/${V.listTotal} người trong danh sách</summary><p>${waiting.length ? waiting.map(esc).join(", ") : "Mọi người trong danh sách đã xác nhận."}</p></details>` : "";
-  var head = `<div class="setup-head"><div><h1>Operation Secret Santa</h1><p class="sub">Bí mật ở Xưởng May Giáng Sinh</p></div>
-  ${ps.length ? `<div><p class="count"><span>${V.present}</span> điệp viên có mặt</p><button class="go big" data-a="start" data-primary ${V.present < 2 ? "disabled" : ""}>${I("spin")}Quay chọn người mở màn</button></div>` : ""}</div>${line()}`;
-  if (!ps.length) return `<div class="stage">${head}<div class="empty"><div class="card"><h2>Chưa có ai xác nhận tham gia</h2>
-  <p>Mọi người quét mã QR trên bàn quà, nhập họ tên và xác nhận. Danh sách ở đây tự cập nhật mỗi 15 giây.</p>
-  <div class="row"><button class="go" data-a="qr" data-primary>${I("qr")}Hiện mã QR</button><button class="btn" data-a="add">${I("plus")}Thêm người</button></div></div></div>${waitBox}</div>`;
-  return `<div class="stage">${head}
-  <div class="setup-tools"><button class="btn" data-a="refresh">${I("refresh")}Làm mới</button><button class="btn" data-a="add">${I("plus")}Thêm người đến muộn</button>
-  <span class="live">${ps.length} người đã xác nhận · tự cập nhật</span>${msg ? `<span role="status">${esc(msg)}</span>` : ""}<span class="hint">Bấm vào tên người vắng mặt để bỏ ra.</span></div>
-  <div class="names" role="group" aria-label="Danh sách điệp viên">${ps.map(p => `<button data-a="on" data-v="${esc(p.id)}" aria-pressed="${p.on}">${esc(p.name)}</button>`).join("")}</div>
-  ${waitBox}${RULES()}</div>`;
+  var ps = V.players, waiting = V.waiting || [], now = Date.now();
+  var tags = ps.length ? ps.map((p, i) => `<button class="tag${fresh[p.id] && now - fresh[p.id] < 8000 ? " new" : ""}" data-a="rm" data-v="${esc(p.id)}" data-n="${esc(p.name)}" title="Đưa về danh sách chưa xác nhận">${ornament(ORN[i % ORN.length])}<span>${esc(p.name)}</span></button>`).join("")
+    : `<div class="lobby-empty"><p>Chưa có ai xác nhận.</p><p>Quét mã QR bên phải để là người đầu tiên!</p></div>`;
+  return `<div class="lobby">${lights()}<div class="snow" aria-hidden="true">${SNOW}</div>
+  <section class="lobby-main">
+    <header class="lobby-head"><div><h1>Operation Secret Santa</h1><p class="sub">Bí mật ở Xưởng May Giáng Sinh</p></div>
+    <p class="tally"><b>${ps.length}</b><span>điệp viên<br>đã xác nhận${V.listTotal ? `<small>Danh sách: ${V.listTotal} người</small>` : ""}</span></p></header>
+    <div class="tags" role="group" aria-label="Đã xác nhận tham gia">${tags}</div>
+    ${waiting.length ? `<div class="waitrow"><p class="wl">Chưa xác nhận (${waiting.length})</p><div class="wtags">${waiting.map(n => `<span>${esc(n)}</span>`).join("")}</div></div>` : V.listTotal ? `<p class="allin">${I("check")}Mọi người trong danh sách đã xác nhận!</p>` : ""}
+  </section>
+  <aside class="lobby-side">
+    <figure class="qrcard"><div class="code">${qrSvg(signupUrl())}</div><figcaption>Quét để xác nhận tham gia</figcaption></figure>
+    <button class="go big" data-a="start" data-primary ${ps.length < 2 ? "disabled" : ""}>${I("gift")}Bắt đầu trò chơi</button>
+    <button class="btn" data-a="add">${I("plus")}Thêm người</button>
+    <p class="side-hint">Bấm vào một tên để đưa người đó về danh sách chưa xác nhận (vắng mặt, nhầm tên).</p>
+  </aside></div>`;
+}
+
+/* ----- the walkthrough before the game: one example turn with Hiếu Thứ Hai ----- */
+var EX = { name: "Hiếu Thứ Hai", c: 30, e: ["🙇", "📅", "✌️"], why: "hiếu (hiếu thảo) + thứ (ngày trong tuần) + hai", dept: "Âm nhạc", player: "Ông Già Noel", num: 7, to: 12 };
+var GUIDE = [
+  { t: "Cách chơi Secret Santa", d: `Cùng xem một lượt chơi mẫu. Trong ví dụ này, <b>${EX.name}</b> là Secret Santa đã mang món quà đến.`,
+    scene: () => `<div class="g-hello">${line()}<div class="g-pair"><span class="g-chip">${ornament("#ffc94a")}${EX.player}</span><span class="g-chip santa">${ornament("#8fd6a4")}${EX.name}</span></div><p>Ai là Secret Santa của ai? Không ai biết… cho đến khi trò chơi bắt đầu!</p></div>` },
+  { t: "1. Chọn một cúc áo", d: `Đến lượt <b>${EX.player}</b>. Người chơi chọn một chiếc cúc áo có số, hoặc bấm Chọn ngẫu nhiên. Mỗi số là một món quà trên bàn.`,
+    scene: () => `<div class="g-board">${Array.from({ length: 12 }, (_, i) => `<span class="${i + 1 === EX.num ? "pickme" : ""}" style="--b:${COL[i * 3 % 8]}">${i + 1}</span>`).join("")}</div>` },
+  { t: "2. Mật danh và 3 emoji", d: "Màn hình hiện mật danh và 3 emoji của người đã mang món quà đó. 3 emoji là một câu đố về tên của Secret Santa.",
+    scene: () => `<div class="g-card card"><div class="who-row">${av(EX.c)}<h2>${codeHTML(EX.c)}</h2></div><div class="em open">${EX.e.map(x => `<span>${x}</span>`).join("")}</div></div>` },
+  { t: "3. 10 giây để đoán", d: "Cả phòng cùng đếm 10 giây. Khi còn 5 giây, gợi ý bộ phận sẽ hiện ra. Người chơi chỉ được đoán một lần!",
+    scene: () => `<div class="g-card card"><div class="em open small">${EX.e.map(x => `<span>${x}</span>`).join("")}</div><div class="timer"><span class="sec" id="gsec">10</span><span class="pips">${Array.from({ length: 10 }, () => "<i></i>").join("")}</span></div><div class="hintrow" id="ghint"></div></div>`,
+    run: guideTimer },
+  { t: "4. Secret Santa lộ diện", d: "Dù đoán đúng hay chưa, Secret Santa bước lên trao quà. Đoán đúng được thêm một món quà nhỏ!",
+    scene: () => `<div class="reveal g-reveal"><div class="card">${av(EX.c)}<p>${codeHTML(EX.c)} chính là</p><div class="name display">${EX.name}</div><div class="mini">${EX.e.map(x => `<span>${x}</span>`).join("")}</div><p class="why">Giải mã: ${EX.why}</p></div></div>` },
+  { t: "5. Người trao quà chơi tiếp", d: `<b>${EX.name}</b> vừa trao quà, nên ${EX.name} sẽ là người chọn cúc áo tiếp theo. Cứ thế cho đến món quà cuối cùng.`,
+    scene: () => `<div><div class="g-pass"><span class="g-chip santa">${ornament("#8fd6a4")}${EX.name}</span><span class="g-gift">${I("gift")}</span><span class="g-chip">${ornament("#ffc94a")}${EX.player}</span></div><p class="g-next">${I("arrow")}Đến lượt <b>${EX.name}</b></p></div>` },
+  { t: "6. Coi chừng yêu tinh!", d: () => `Yêu tinh nghịch ngợm sẽ lẻn vào tráo số <b>${GAME.elfCount(V.present)} lần</b> trong cả buổi chơi. Bạn nhận món quà yêu tinh chọn!`,
+    scene: () => `<div class="g-elf">${ELF}<div class="swap"><s>${EX.num}</s>${I("arrow")}<span>${EX.to}</span></div></div>` }
+];
+var guideT = null;
+function guideTimer() {
+  var l = 10;
+  clearInterval(guideT);
+  guideT = setInterval(function () {
+    var s = $("#gsec"); if (!s) return clearInterval(guideT);
+    l--; s.textContent = l || "Hết giờ!"; s.classList.toggle("out", !l);
+    document.querySelectorAll(".g-card .pips i").forEach(function (x, i) { x.className = i < l ? "" : "x"; });
+    if (l === 5) $("#ghint").innerHTML = `<p class="hinttext">Gợi ý: ${EX.dept}</p>`;
+    if (l <= 0) clearInterval(guideT);
+  }, 700);
+}
+function guide() {
+  var k = pre.step, g = GUIDE[k], last = k === GUIDE.length - 1;
+  return `<div class="stage"><div class="guide-wrap">
+  <section class="g-text"><div class="g-dots" aria-hidden="true">${GUIDE.map((_, i) => `<i class="${i <= k ? "on" : ""}"></i>`).join("")}</div>
+    <h1>${g.t}</h1><p>${typeof g.d === "function" ? g.d() : g.d}</p>
+    <div class="g-acts"><button class="go big" data-a="gnext" data-primary>${last ? `${I("arrow")}Chọn người mở màn` : `Tiếp ${I("arrow")}`}</button>
+    ${k ? `<button class="btn" data-a="gprev">${I("back")}Quay lại</button>` : ""}</div>
+    ${last ? "" : `<button class="link skip" data-a="gskip">Bỏ qua hướng dẫn</button>`}</section>
+  <section class="g-scene" aria-hidden="true">${g.scene()}</section></div></div>`;
+}
+function firstPick() {
+  return `<div class="stage"><div class="first-wrap"><header><h1>Ai sẽ mở màn?</h1><p class="sub">Quay ngẫu nhiên, hoặc bấm vào tên người mở màn.</p></header>
+  <div class="first-acts"><button class="go big" data-a="firstrand" data-primary>${I("spin")}Quay ngẫu nhiên</button><button class="btn" data-a="gprev">${I("back")}Xem lại hướng dẫn</button></div>
+  <div class="tags pickable" role="group" aria-label="Chọn người mở màn">${V.players.map((p, i) => `<button class="tag" data-a="first" data-v="${esc(p.id)}">${ornament(ORN[i % ORN.length])}<span>${esc(p.name)}</span></button>`).join("")}</div></div></div>`;
 }
 
 function pick() {
@@ -132,7 +222,7 @@ function pick() {
 function clueKey() { return V.turn + "-" + V.num; }
 function clue() {
   var open = opened === clueKey();
-  var hint = V.dept ? (hintFor === clueKey() ? `<p class="hinttext">Gợi ý: ${esc(V.dept)}</p>` : `<button class="hintbtn" data-a="hint">${I("hint")}Gợi ý bộ phận</button>`) : "";
+  var hint = V.dept && left <= 5 ? `<p class="hinttext">Gợi ý: ${esc(V.dept)}</p>` : "";
   return `<div class="stage"><div class="clue"><p class="for"><b>${esc(V.player)}</b> nhận món quà số <b>${V.num}</b></p>
   <div class="card"><div class="who-row">${av(V.c)}<h2>${codeHTML(V.c)}</h2></div>
   ${open ? `<div class="em open">${V.emojis.map(x => `<span>${esc(x)}</span>`).join("")}</div>
@@ -165,9 +255,12 @@ function render() {
   bar();
   if (spinning) return;
   var y = $("#app").scrollTop;
-  $("#app").innerHTML = { setup, pick, clue, reveal, end }[V.phase]();
+  if (V.phase !== "setup") pre = null;
+  clearInterval(guideT);
+  $("#app").innerHTML = pre ? (pre.mode === "guide" ? guide() : firstPick()) : { setup, pick, clue, reveal, end }[V.phase]();
+  if (pre && pre.mode === "guide" && GUIDE[pre.step].run) GUIDE[pre.step].run();
   if (V.phase === "pick") fitBoard();
-  var key = V.phase + ":" + (V.turn || "") + ":" + (V.given || 0);
+  var key = V.phase + ":" + (V.turn || "") + ":" + (V.given || 0) + ":" + (pre ? pre.mode + (pre.step || 0) : "");
   if (key !== lastKey) {
     lastKey = key;
     var b = $("[data-primary]"); if (b && !$("dialog[open]")) b.focus({ preventScroll: true });
@@ -203,6 +296,8 @@ function startTimer() {
     var s = $("#sec"); if (!s) return stopTimer();
     s.textContent = left || "Hết giờ!"; s.classList.toggle("out", !left);
     $(".timer").classList.toggle("hurry", left < 4);
+    var h = $(".hintrow");
+    if (left === 5 && h && V.dept) { h.innerHTML = `<p class="hinttext">Gợi ý: ${esc(V.dept)}</p>`; tune([660, 880], .1, .2); }
     document.querySelectorAll(".pips i").forEach(function (x, i) { x.className = i < left ? "" : "x"; });
   }, 1000);
 }
@@ -212,6 +307,7 @@ function spin(names, target) {
   spinning = true; bar();
   $("#app").innerHTML = `<div class="stage"><div class="spin" aria-live="off"><p>Người mở màn là…</p><div class="who display" id="who"></div>${line()}</div></div>`;
   var steps = REDUCE ? 6 : 26, k = 0;
+  if (!names) steps = 1;
   var it = setInterval(function () {
     k++; var done = k >= steps, w = $("#who");
     if (w) w.textContent = done ? target : names[Math.floor(Math.random() * names.length)];
@@ -257,16 +353,17 @@ async function addSubmit() {
   <div class="secret" id="sec2" hidden>${av(a.c)}<h3>${codeHTML(a.c)}</h3><div class="em">${a.emoji.map(x => `<span>${esc(x)}</span>`).join("")}</div></div>
   <div class="acts"><button class="go" data-a="close">Xong</button></div></div>`;
 }
-function qrSvg(text) {
-  var q = qrcode(0, "M"); q.addData(text); q.make();
-  return q.createSvgTag({ cellSize: 6, margin: 2, scalable: true });
-}
 function qrDialog() {
-  var u = new URL("./", location.href).href, demo = new URL("demo.html", location.href).href;
+  var u = signupUrl();
   dialog(`<div class="dlg"><h2>Mã QR cho bàn quà</h2><p class="note noprint">In trang này (Ctrl + P) hoặc chụp màn hình để đặt lên bàn quà.</p>
-  <div class="qrs"><figure><div class="code">${qrSvg(u)}</div><figcaption>Quét để xác nhận tham gia</figcaption><p class="url">${esc(u)}</p></figure>
-  <figure><div class="code">${qrSvg(demo)}</div><figcaption>Chơi thử trước (bản dùng thử)</figcaption><p class="url">${esc(demo)}</p></figure></div>
-  <div class="acts noprint"><button class="btn" data-a="print">In</button><button class="go" data-a="close">Xong</button></div></div>`, true);
+  <div class="qrs one"><figure><div class="code">${qrSvg(u)}</div><figcaption>Quét để xác nhận tham gia</figcaption><p class="url">${esc(u)}</p></figure></div>
+  <div class="acts noprint"><button class="btn" data-a="print">In</button><button class="go" data-a="close">Xong</button></div></div>`);
+}
+function removeDialog(id, name) {
+  dialog(`<div class="dlg"><h2>Đưa ${esc(name)} về danh sách chưa xác nhận?</h2>
+  <p class="note">Dùng khi người này vắng mặt hoặc xác nhận nhầm. Họ có thể quét mã QR để xác nhận lại bất cứ lúc nào trước khi trò chơi bắt đầu.</p>
+  <p class="err" id="rerr" role="status"></p>
+  <div class="acts"><button class="btn" data-a="close">Hủy</button><button class="go" data-a="rmok" data-v="${esc(id)}">Đưa về chưa xác nhận</button></div></div>`);
 }
 
 /* ----- actions ----- */
@@ -277,21 +374,24 @@ var ACT = {
   print() { try { window.print(); } catch (e) { toast("Trình duyệt không cho in ở đây. Hãy chụp màn hình."); } },
   aem(v) { aAdd(v); }, aclear() { add.e = []; aslots(); },
   peek() { $("#sec2").hidden = false; $("[data-a=peek]").hidden = true; },
-  async refresh() { await refresh(); toast("Đã cập nhật danh sách."); },
-  /* Absence taps are queued, so tapping several names quickly never loses one. */
-  on(v) {
-    var b0 = $(`[data-a=on][data-v="${CSS.escape(v)}"]`); if (b0) b0.setAttribute("aria-pressed", b0.getAttribute("aria-pressed") !== "true");
-    onQueue = onQueue.then(async function () {
-      while (busy) await new Promise(function (r) { setTimeout(r, 60); });
-      if (await call("vang", { id: v })) { render(); var b = $(`[data-a=on][data-v="${CSS.escape(v)}"]`); if (b) b.focus(); }
-    });
+  rm(v, b) { removeDialog(v, b.dataset.n); },
+  async rmok(v) {
+    if (busy) return; busy = true;
+    try { await api("mc_remove", { p_pass: pass, p_key: v }); lobbyPing("removed"); await load(); ACT.close(); render(); }
+    catch (e) { var r = $("#rerr"); if (r) r.textContent = e.message; }
+    finally { busy = false; }
   },
-  async start() { var r = await call("batDau"); if (r) { msg = ""; spin(r.spin, V.player); } },
+  async start() { await refresh(true); if (V.phase === "setup" && V.present >= 2) { pre = { mode: "guide", step: 0 }; render(); } },
+  gnext() { if (pre.step < GUIDE.length - 1) pre.step++; else pre = { mode: "first" }; render(); },
+  gprev() { pre = pre.mode === "first" ? { mode: "guide", step: GUIDE.length - 1 } : { mode: "guide", step: Math.max(0, pre.step - 1) }; render(); },
+  gskip() { pre = { mode: "first" }; render(); },
+  lobby() { pre = null; lastKey = ""; render(); refresh(true); },
+  async firstrand() { var r = await call("batDau", {}); if (r) { pre = null; msg = ""; spin(r.spin, V.player); } },
+  async first(v) { var r = await call("batDau", { first: v }); if (r) { pre = null; msg = ""; spin(null, V.player); } },
   async rand() { if (await call("chon", { num: null })) { opened = null; stopTimer(); left = 10; if (V.from == null) SFX.pick(); render(); } },
   async num(v) { if (await call("chon", { num: +v })) { opened = null; stopTimer(); left = 10; if (V.from == null) SFX.pick(); render(); } },
   elfok() { $("#ov").innerHTML = ""; var b = $("[data-primary]"); if (b) b.focus(); },
   open() { opened = clueKey(); left = 10; SFX.open(); render(); startTimer(); },
-  hint() { hintFor = clueKey(); render(); },
   async win() { stopTimer(); if (await call("tra", { win: true })) { SFX.win(); render(); } },
   async lose() { stopTimer(); if (await call("tra", { win: false })) { SFX.lose(); render(); } },
   async next() { if (await call("tiep")) { opened = null; left = 10; if (V.phase === "end") SFX.end(); render(); } },
@@ -306,17 +406,22 @@ var ACT = {
 };
 addEventListener("click", function (e) {
   var b = e.target.closest("[data-a]");
-  if (b && !b.disabled && ACT[b.dataset.a]) { e.preventDefault(); if (busy && b.dataset.a !== "on") return; pressed(b); ACT[b.dataset.a](b.dataset.v); }
+  if (b && !b.disabled && ACT[b.dataset.a]) { e.preventDefault(); if (busy) return; pressed(b); ACT[b.dataset.a](b.dataset.v, b); }
 });
 addEventListener("submit", function (e) {
   e.preventDefault();
   if (e.target.id === "addf") addSubmit();
   if (e.target.id === "gatef") login();
 });
+addEventListener("keydown", function (e) {
+  if (!pre || pre.mode !== "guide" || $("dialog[open]") || /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if (e.key === "ArrowRight") { e.preventDefault(); ACT.gnext(); }
+  if (e.key === "ArrowLeft" && pre.step) { e.preventDefault(); ACT.gprev(); }
+});
 addEventListener("input", function (e) {
   if (e.target.id === "ae") { var m = e.target.value.match(EMRE) || []; if (m.length) { m.forEach(aAdd); e.target.value = ""; } }
 });
 
-if (pass) { $("#app").innerHTML = `<p class="loading">Đang tải…</p>`; refresh().then(function () { if (V) startPoll(); }); }
+if (pass) { $("#app").innerHTML = `<p class="loading">Đang tải…</p>`; refresh().then(function () { if (V) startLive(); }); }
 else gate("");
 })();

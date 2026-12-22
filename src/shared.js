@@ -91,3 +91,32 @@ async function api(fn, args) {
   if (!r.ok) throw new Error((j && j.message) || "Có lỗi (" + r.status + "). Hãy thử lại.");
   return j;
 }
+
+/* Live updates (Supabase Realtime, public broadcast channel "oss-lobby"). Messages carry no names:
+   they only say "the list changed", and the MC screen then reloads it with the password. */
+function lobbyPing(event) {
+  var c = window.OSS_CONFIG || {};
+  if (!c.url) return;
+  fetch(c.url.replace(/\/+$/, "") + "/realtime/v1/api/broadcast", {
+    method: "POST", headers: { apikey: c.key, "Content-Type": "application/json" },
+    body: JSON.stringify({ messages: [{ topic: "oss-lobby", event: event || "confirmed", payload: { at: Date.now() }, private: false }] })
+  }).catch(function () {});
+}
+function lobbyListen(onChange) {
+  var c = window.OSS_CONFIG || {}, ws = null, ref = 0, hb = null, wait = 1000, stopped = false;
+  if (!c.url || typeof WebSocket === "undefined") return function () {};
+  var url = c.url.replace(/\/+$/, "").replace(/^http/, "ws") + "/realtime/v1/websocket?apikey=" + encodeURIComponent(c.key) + "&vsn=1.0.0";
+  function send(topic, event, payload) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ topic: topic, event: event, payload: payload, ref: String(++ref) })); }
+  function open() {
+    try { ws = new WebSocket(url); } catch (e) { return; }
+    ws.onopen = function () {
+      wait = 1000;
+      send("realtime:oss-lobby", "phx_join", { config: { broadcast: { self: false }, presence: { key: "" }, postgres_changes: [], private: false } });
+      clearInterval(hb); hb = setInterval(function () { send("phoenix", "heartbeat", {}); }, 25000);
+    };
+    ws.onmessage = function (e) { try { var m = JSON.parse(e.data); if (m.event === "broadcast") onChange(m.payload && m.payload.event); } catch (x) {} };
+    ws.onclose = function () { clearInterval(hb); if (!stopped) setTimeout(open, wait = Math.min(wait * 2, 30000)); };
+  }
+  open();
+  return function () { stopped = true; clearInterval(hb); if (ws) ws.close(); };
+}

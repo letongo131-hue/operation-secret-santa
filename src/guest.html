@@ -15,6 +15,6 @@
 /*@include guest-ui.js*/
 GuestUI({
   find: function (name) { return api("find_guest", { p_key: GAME.nameKey(name) || GAME.nameAlias(name), p_name: name }); },
-  confirm: function (name, emojis) { return api("confirm_guest", { p_key: GAME.nameKey(name) || GAME.nameAlias(name), p_name: name, p_emoji: emojis }); }
+  confirm: function (name, emojis) { return api("confirm_guest", { p_key: GAME.nameKey(name) || GAME.nameAlias(name), p_name: name, p_emoji: emojis }).then(function (r) { lobbyPing("confirmed"); return r; }); }
 }, { root: document.getElementById("app"), storeKey: "oss-xac-nhan" });
 </script></body></html>

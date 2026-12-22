@@ -28,13 +28,14 @@ var GAME = (function () {
   }
 
   /* players: [{name, c, e:[3], why?, dept?}] (present players only). */
-  function start(st, players, rnd) {
+  /* first: index of the player who opens the game, or undefined for a random one. */
+  function start(st, players, rnd, first) {
     rnd = rnd || Math.random;
     if (st.game) fail("Trò chơi đang diễn ra.");
     var n = players.length;
     if (n < 2) fail("Cần ít nhất 2 người có mặt để bắt đầu.");
     var nums = shuffle(players.map(function (_, i) { return i + 1; }), rnd);
-    var first = Math.floor(rnd() * n);
+    if (!(first >= 0 && first < n)) first = Math.floor(rnd() * n);
     st.game = {
       ps: players.map(function (p, i) {
         return { name: p.name, c: p.c, e: p.e.slice(), why: p.why || "", dept: p.dept || "", num: nums[i], done: false };

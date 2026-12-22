@@ -8,6 +8,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const { Client, Pool } = require("pg");
+const { WebSocketServer } = require("ws");
 const { build } = require("../../build.js");
 const { convert } = require("../../tools/list-to-sql.js");
 
@@ -16,7 +17,7 @@ const port = +process.argv[2] || 8790;
 const ADMIN = process.env.OSS_PG || "postgres://postgres@%2Fvar%2Flib%2Fpostgresql%2Fosstest:5499/postgres";
 const DB = "oss_e2e";
 const OUT = path.join(ROOT, ".build", "site");
-const FNS = ["find_guest", "confirm_guest", "mc_load", "mc_save", "mc_add"];
+const FNS = ["find_guest", "confirm_guest", "mc_load", "mc_save", "mc_add", "mc_remove"];
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8" };
 
 (async () => {
@@ -41,8 +42,21 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
   build(OUT);
   fs.writeFileSync(path.join(OUT, "config.js"), `window.OSS_CONFIG = { url: "http://127.0.0.1:${port}", key: "local-test-key" };\n`);
 
-  http.createServer(async (req, res) => {
+  /* A small stand-in for Supabase Realtime: joins succeed, and REST broadcasts reach every socket. */
+  const sockets = new Set();
+  const wss = new WebSocketServer({ noServer: true });
+  wss.on("connection", ws => {
+    sockets.add(ws); ws.on("close", () => sockets.delete(ws));
+    ws.on("message", d => { const m = JSON.parse(d); ws.send(JSON.stringify({ topic: m.topic, event: "phx_reply", payload: { status: "ok", response: {} }, ref: m.ref })); });
+  });
+  const server = http.createServer(async (req, res) => {
     const u = new URL(req.url, "http://x");
+    if (req.method === "POST" && u.pathname === "/realtime/v1/api/broadcast") {
+      let body = ""; for await (const ch of req) body += ch;
+      for (const msg of JSON.parse(body).messages || [])
+        for (const ws of sockets) ws.send(JSON.stringify({ topic: "realtime:" + msg.topic, event: "broadcast", payload: { event: msg.event, payload: msg.payload, type: "broadcast" }, ref: null }));
+      res.writeHead(202); return res.end();
+    }
     const m = u.pathname.match(/^\/rest\/v1\/rpc\/(\w+)$/);
     if (req.method === "POST" && m) {
       let body = "";
@@ -68,5 +82,10 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
     if (!f.startsWith(OUT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end("not found"); }
     res.writeHead(200, { "Content-Type": TYPES[path.extname(f)] || "application/octet-stream" });
     res.end(fs.readFileSync(f));
-  }).listen(port, "127.0.0.1", () => console.log(`Preview on http://127.0.0.1:${port}/ (list: ${list}, MC password: thu)`));
+  });
+  server.on("upgrade", (req, sock, head) => {
+    if (!req.url.startsWith("/realtime/v1/websocket")) return sock.destroy();
+    wss.handleUpgrade(req, sock, head, ws => wss.emit("connection", ws, req));
+  });
+  server.listen(port, "127.0.0.1", () => console.log(`Preview on http://127.0.0.1:${port}/ (list: ${list}, MC password: thu)`));
 })().catch(e => { console.error(e.message); process.exit(1); });

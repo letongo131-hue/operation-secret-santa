@@ -46,7 +46,7 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); };
   check(rows.length === 3 && rows[0].kept === true && rows[1].kept === false && rows[2].note === "Ngoài danh sách", "registrations: " + JSON.stringify(rows));
   // everyone else confirms with the suggestion (straight to the server)
   const KEY = n => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
-  for (const r of tsv.slice(2)) await fetch(BASE + "rest/v1/rpc/confirm_guest", { method: "POST", headers: { "Content-Type": "application/json", apikey: "local-test-key" }, body: JSON.stringify({ p_key: KEY(r[1]), p_name: r[1], p_emoji: r[2].match(/\p{RI}\p{RI}|\p{Extended_Pictographic}(\p{EMod}|\u{FE0F})?(\u{200D}\p{Extended_Pictographic}(\p{EMod}|\u{FE0F})?)*/gu) }) });
+  for (const r of tsv.slice(2, -1)) await fetch(BASE + "rest/v1/rpc/confirm_guest", { method: "POST", headers: { "Content-Type": "application/json", apikey: "local-test-key" }, body: JSON.stringify({ p_key: KEY(r[1]), p_name: r[1], p_emoji: r[2].match(/\p{RI}\p{RI}|\p{Extended_Pictographic}(\p{EMod}|\u{FE0F})?(\u{200D}\p{Extended_Pictographic}(\p{EMod}|\u{FE0F})?)*/gu) }) });
 
   /* ----- demo on a phone ----- */
   p = await phone.newPage(); watch(p);
@@ -78,30 +78,65 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); };
   await p.goto(BASE + "mc.html"); await p.waitForSelector("#pw"); await p.screenshot({ path: `${OUT}/m0-gate.png` });
   await p.fill("#pw", "sai"); await p.click(".gate .go"); await p.waitForSelector("text=Sai mật khẩu");
   await p.fill("#pw", "thu"); await p.click(".gate .go"); await p.waitForSelector("[data-a=start]");
-  await p.waitForTimeout(500); await p.screenshot({ path: `${OUT}/m1-setup.png` }); await fits("setup");
-  const setupText = await p.textContent("main");
-  check(!/Điệp viên/.test(setupText), "start screen shows no codenames");
-  await p.click(".waiting summary"); await p.screenshot({ path: `${OUT}/m2-waiting.png` });
-  await p.click(".bar [data-a=qr]"); await p.waitForSelector(".qrs svg"); await p.screenshot({ path: `${OUT}/m3-qr.png` }); await p.click("#dlg [data-a=close]");
+  await p.waitForTimeout(800); await p.screenshot({ path: `${OUT}/m1-lobby.png` }); await fits("lobby");
+  check(!/Điệp viên/.test(await p.textContent("main")), "lobby shows no codenames");
+  // the last person on the list confirms on a phone: the lobby must update at once, without polling
+  const before = await p.$$eval(".tag", x => x.length);
+  const ph = await phone.newPage(); watch(ph);
+  await ph.goto(BASE); await ph.fill("#nm", tsv[tsv.length - 1][1]); await ph.click("button[type=submit]");
+  await ph.waitForSelector("[data-a=keep]"); await ph.click("[data-a=keep]"); await ph.click("[data-a=send]"); await ph.waitForSelector(".result");
+  const t0 = Date.now();
+  await p.waitForFunction(n => document.querySelectorAll(".tag").length > n, before, { timeout: 8000 }).catch(() => check(false, "lobby did not update within 8 s"));
+  check(Date.now() - t0 < 8000, "lobby updated in " + (Date.now() - t0) + " ms");
+  check(await p.isVisible("#greet"), "arrival greeting shown");
+  await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/m2-arrival.png` });
+  await p.click(".bar [data-a=qr]"); await p.waitForSelector(".qrs svg"); check((await p.$$(".qrs figure")).length === 1, "QR dialog has only the sign-up code");
+  await p.screenshot({ path: `${OUT}/m3-qr.png` }); await p.click("#dlg [data-a=close]");
   await p.click("[data-a=add]"); await p.fill("#an", "Khách Đến Muộn"); for (const x of ["🎅", "🎄", "⛄"]) await p.click(`#dlg .pick [data-v='${x}']`);
   await p.click("#addf button[type=submit]"); await p.waitForSelector("[data-a=peek]"); await p.click("[data-a=peek]"); await p.screenshot({ path: `${OUT}/m4-added.png` }); await p.click("#dlg [data-a=close]");
-  await p.click(".names button"); await p.click(".names button:nth-child(2)"); await p.click(".names button"); await p.click(".names button:nth-child(2)"); await p.waitForTimeout(2500); check((await p.$$eval(".names button[aria-pressed=false]", x => x.length)) === 0, "quick absence taps all saved");
-  await p.click("[data-a=start]"); await p.waitForTimeout(900); await p.screenshot({ path: `${OUT}/m5-spin.png` }); await p.waitForSelector(".board");
-  await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/m6-pick.png` }); await fits("pick");
+  // send someone back to "not yet confirmed", then they rejoin
+  const gone = await p.$eval(".tag", x => x.dataset.n);
+  await p.click(".tag"); await p.waitForSelector("[data-a=rmok]"); await p.screenshot({ path: `${OUT}/m5-remove.png` });
+  await p.click("[data-a=rmok]"); await p.waitForTimeout(800);
+  check(!(await p.$$eval(".tag", x => x.map(t => t.dataset.n))).includes(gone), "removed from the confirmed tags");
+  check((await p.$$eval(".wtags span", x => x.map(t => t.textContent))).includes(gone), "back in the not-yet-confirmed list");
+  const row = tsv.find(r => r[1] === gone);
+  await fetch(BASE + "rest/v1/rpc/confirm_guest", { method: "POST", headers: { "Content-Type": "application/json", apikey: "local-test-key" }, body: JSON.stringify({ p_key: KEY(gone), p_name: gone, p_emoji: row[2].match(/\p{RI}\p{RI}|\p{Extended_Pictographic}(\p{EMod}|\u{FE0F})?(\u{200D}\p{Extended_Pictographic}(\p{EMod}|\u{FE0F})?)*/gu) }) });
+  await fetch(BASE + "realtime/v1/api/broadcast", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: [{ topic: "oss-lobby", event: "confirmed", payload: {} }] }) });
+  await p.waitForFunction(n => [...document.querySelectorAll(".tag")].some(t => t.dataset.n === n), gone, { timeout: 8000 }).catch(() => check(false, "rejoined person did not come back"));
+  // the walkthrough, then the MC chooses who opens
+  await p.click("[data-a=start]"); await p.waitForSelector(".guide-wrap");
+  for (let k = 0; k < 7; k++) {
+    await p.waitForTimeout(k === 3 ? 4600 : 2200); await p.screenshot({ path: `${OUT}/m6-guide-${k}.png` }); await fits("guide " + k);
+    if (k === 3) check(/Gợi ý/.test(await p.textContent("#ghint")), "walkthrough shows the hint at 5 seconds");
+    await p.click("[data-a=gnext]");
+  }
+  await p.waitForSelector(".first-wrap"); await p.screenshot({ path: `${OUT}/m7-first.png` }); await fits("first");
+  const opener = await p.$eval(".first-wrap .tag:nth-child(5)", x => x.textContent.trim());
+  await p.click(".first-wrap .tag:nth-child(5)"); await p.waitForSelector(".board");
+  check((await p.textContent(".turn h1")).trim() === opener, "the chosen person opens: " + opener);
+  await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/m8-pick.png` }); await fits("pick");
   let elves = 0, n = 0, shot = {};
   for (;;) {
     if (await p.$(".end")) break;
     if (await p.$(".board")) { n++; await p.click(n % 2 ? ".board button" : "[data-a=rand]"); await p.waitForSelector(".clue, .elf"); }
     if (await p.$(".elf")) { elves++; if (!shot.elf) { await p.screenshot({ path: `${OUT}/m7-elf.png` }); shot.elf = 1; } await p.click("[data-a=elfok]"); }
-    if (await p.$("[data-a=open]")) { await p.click("[data-a=open]"); }
-    if (await p.$("[data-a=hint]") && !shot.hint) { await p.click("[data-a=hint]"); await p.waitForTimeout(2600); await p.screenshot({ path: `${OUT}/m8-clue.png` }); await fits("clue"); shot.hint = 1; }
+    if (await p.$("[data-a=open]")) {
+      await p.click("[data-a=open]");
+      if (!shot.hint && await p.evaluate(() => true)) {
+        await p.waitForTimeout(3500); check(!/Gợi ý/.test(await p.textContent(".hintrow")), "no hint before 5 seconds");
+        await p.waitForTimeout(2200); shot.hint = /Gợi ý/.test(await p.textContent(".hintrow"));
+        if (shot.hint) { await p.screenshot({ path: `${OUT}/m9-clue.png` }); await fits("clue"); }
+      }
+    }
     if (await p.$("[data-a=win]")) { await p.click(n % 3 ? "[data-a=lose]" : "[data-a=win]"); await p.waitForSelector(".reveal"); }
-    if (!shot.rev && await p.$(".reveal .why")) { await p.screenshot({ path: `${OUT}/m9-reveal.png` }); await fits("reveal"); shot.rev = 1; }
+    if (!shot.rev && await p.$(".reveal .why")) { await p.screenshot({ path: `${OUT}/m10-reveal.png` }); await fits("reveal"); shot.rev = 1; }
     if (n === 6 && !shot.reload) { shot.reload = 1; await p.reload(); await p.waitForSelector(".reveal"); }
     await p.click("[data-a=next]"); await p.waitForSelector(".board, .end");
     if (n > 80) { check(false, "game did not end"); break; }
   }
-  await p.click(".end summary"); await p.screenshot({ path: `${OUT}/m10-end.png` }); await fits("end");
+  await p.click(".end summary"); await p.screenshot({ path: `${OUT}/m11-end.png` }); await fits("end");
+  check(shot.hint, "the department hint appeared at 5 seconds");
   check(elves === 5, "elves on the MC page: " + elves);
   check(n === tsv.length + 2, "everyone played: " + n + " turns for " + (tsv.length + 2) + " people");
   console.log(JSON.stringify({ turns: n, elves, errors: errs, fails }, null, 1));
