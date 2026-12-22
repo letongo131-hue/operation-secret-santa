@@ -352,6 +352,9 @@ dialog.wide{width:min(760px,94vw)}
 .first-acts{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0 14px}
 .tags.pickable .tag:hover{outline:3px solid var(--gold);outline-offset:2px}
 .qrs.one{grid-template-columns:1fr}
+
+/* background saving: only shown when the network is slow or down */
+.savestate{margin-right:10px;padding:4px 12px;border-radius:999px;background:var(--gold);color:var(--ink);font-weight:700;font-size:14px}
 </style>
 </head>
 <body>
@@ -2999,24 +3002,67 @@ var LOCAL = {
   lui(st) { GAME.undo(st); },
   lamLai(st, du) { if (du.confirm !== true) throw new Error("Hãy bấm lần nữa để xác nhận."); GAME.reset(st); }
 };
+/* Every step shows at once: the rules run here, so the screen never waits for the network.
+   Saving happens behind the scenes, one save at a time and always of the newest state;
+   if the network drops, it keeps retrying and the bar says so. */
+var saving = null, unsaved = null, saveFails = 0;
+function saveSoon(state) {
+  unsaved = state;
+  if (!saving) saving = saveLoop().finally(function () { saving = null; if (V && V.phase === "setup" && !pre) refresh(true); });
+  return saving;
+}
+async function saveLoop() {
+  while (unsaved) {
+    var st = unsaved; unsaved = null;
+    for (;;) {
+      try {
+        ver = await api("mc_save", { p_pass: pass, p_state: st, p_version: ver });
+        if (saveFails) { saveFails = 0; saveState(); }
+        break;
+      } catch (e) {
+        if (/mật khẩu/.test(e.message || "")) { toast(e.message); logout(); return; }
+        if (/màn hình MC khác/.test(e.message || "")) {
+          toast("Một màn hình MC khác vừa thay đổi ván chơi. Đang tải lại…", 7000);
+          unsaved = null; try { await load(); render(); } catch (x) {} return;
+        }
+        saveFails++; saveState();
+        await new Promise(function (r) { setTimeout(r, Math.min(1000 * saveFails, 5000)); });
+        if (unsaved) { st = unsaved; unsaved = null; }  // a newer step replaces the one still waiting
+      }
+    }
+  }
+}
+function saveState() {
+  var el = $("#savestate"); if (!el) return;
+  el.hidden = !saveFails;
+  el.textContent = saveFails > 2 ? "Mất mạng: đang lưu lại…" : "Đang lưu…";
+}
+addEventListener("beforeunload", function (e) { if (saving || unsaved) { e.preventDefault(); e.returnValue = ""; } });
+window.ossSaving = function () { return !!(saving || unsaved); };  /* for the browser tests */
+
 async function call(viec, du) {
-  if (busy) return null;
-  busy = true; document.body.setAttribute("aria-busy", "true");
   try {
-    if (viec === "batDau") await load();  // pick up the latest confirmations first
+    if (viec === "batDau") {           // the only step that waits: it needs the newest list of people
+      if (busy) return null;
+      busy = true; document.body.setAttribute("aria-busy", "true");
+      try { if (saving) await saving; await load(); } finally { busy = false; document.body.removeAttribute("aria-busy"); }
+    }
     var next = JSON.parse(JSON.stringify(S));
     var extra = LOCAL[viec](next, du || {}) || {};
-    ver = await api("mc_save", { p_pass: pass, p_state: next, p_version: ver });
     S = next; computeView();
+    saveSoon(JSON.parse(JSON.stringify(next)));
     return extra;
   } catch (e) {
+    // A double click on a step that already happened is simply ignored.
+    if (e.name === "GameError" && /bước khác/.test(e.message)) return null;
     toast(e.message || "Có lỗi. Hãy thử lại.");
     if (/mật khẩu/.test(e.message || "")) logout();
     else if (e.name !== "GameError") { try { await load(); } catch (x) {} render(); }
     return null;
-  } finally { busy = false; document.body.removeAttribute("aria-busy"); }
+  }
 }
 async function refresh(quiet) {
+  if (saving || unsaved) return;
   try { await load(); render(); }
   catch (e) { if (!quiet) toast(e.message || "Chưa kết nối được. Kiểm tra mạng rồi thử lại.", 7000); if (/mật khẩu/.test(e.message || "")) logout(); }
 }
@@ -3074,7 +3120,7 @@ function bar() {
   }
   var turn = g ? (V.phase === "reveal" || V.phase === "end" ? V.given : V.given + 1) : 0;
   $("#bar").innerHTML = `<div class="brand">${av(9, "")}<span>Operation Secret Santa</span></div>
-  ${g ? `<span class="stat">Lượt <b>${turn}/${V.total}</b> · Đoán đúng <b>${V.wins}</b></span>
+  ${g ? `<span class="savestate" id="savestate" role="status" ${saveFails ? "" : "hidden"}>${saveFails > 2 ? "Mất mạng: đang lưu lại…" : "Đang lưu…"}</span><span class="stat">Lượt <b>${turn}/${V.total}</b> · Đoán đúng <b>${V.wins}</b></span>
   <button class="tool" data-a="undo" ${V.canUndo ? "" : "disabled"} title="Quay lại một bước">${I("undo")}Quay lại</button>` : `<button class="tool" data-a="qr">${I("qr")}Mã QR</button>`}
   <button class="tool icon" data-a="sound" aria-pressed="${SOUND.on}" title="${SOUND.on ? "Tắt âm thanh" : "Bật âm thanh"}" aria-label="${SOUND.on ? "Tắt âm thanh" : "Bật âm thanh"}">${I(SOUND.on ? "on" : "off")}</button>
   ${g ? `<button class="tool ${arm ? "armed" : ""}" data-a="reset">${I("restart")}${arm ? "Bấm lần nữa để xóa ván này" : "Chơi lại từ đầu"}</button>` : ""}`;

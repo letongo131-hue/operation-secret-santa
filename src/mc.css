@@ -343,3 +343,6 @@ dialog.wide{width:min(760px,94vw)}
 .first-acts{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0 14px}
 .tags.pickable .tag:hover{outline:3px solid var(--gold);outline-offset:2px}
 .qrs.one{grid-template-columns:1fr}
+
+/* background saving: only shown when the network is slow or down */
+.savestate{margin-right:10px;padding:4px 12px;border-radius:999px;background:var(--gold);color:var(--ink);font-weight:700;font-size:14px}

@@ -12,7 +12,7 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); };
 (async () => {
   const b = await chromium.launch();
   const errs = [];
-  const watch = p => { p.on("pageerror", e => errs.push(e.message)); p.on("console", m => m.type() === "error" && !/fonts|status of 400/.test(m.text()) && errs.push(m.text())); };
+  const watch = p => { p.on("pageerror", e => errs.push(e.message)); p.on("console", m => m.type() === "error" && !/fonts|status of (400|503)/.test(m.text()) && errs.push(m.text())); };
 
   /* ----- guests on phones ----- */
   const phone = await b.newContext({ ...devices["iPhone 13"], deviceScaleFactor: 1 });
@@ -97,7 +97,7 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); };
   // send someone back to "not yet confirmed", then they rejoin
   const gone = await p.$eval(".tag", x => x.dataset.n);
   await p.click(".tag"); await p.waitForSelector("[data-a=rmok]"); await p.screenshot({ path: `${OUT}/m5-remove.png` });
-  await p.click("[data-a=rmok]"); await p.waitForTimeout(800);
+  await p.click("[data-a=rmok]"); await p.waitForSelector("#dlg", { state: "detached", timeout: 30000 });
   check(!(await p.$$eval(".tag", x => x.map(t => t.dataset.n))).includes(gone), "removed from the confirmed tags");
   check((await p.$$eval(".wtags span", x => x.map(t => t.textContent))).includes(gone), "back in the not-yet-confirmed list");
   const row = tsv.find(r => r[1] === gone);
@@ -116,7 +116,7 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); };
   await p.click(".first-wrap .tag:nth-child(5)"); await p.waitForSelector(".board");
   check((await p.textContent(".turn h1")).trim() === opener, "the chosen person opens: " + opener);
   await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/m8-pick.png` }); await fits("pick");
-  let elves = 0, n = 0, shot = {};
+  let elves = 0, n = 0, shot = {}; const slow = [];
   for (;;) {
     if (await p.$(".end")) break;
     if (await p.$(".board")) { n++; await p.click(n % 2 ? ".board button" : "[data-a=rand]"); await p.waitForSelector(".clue, .elf"); }
@@ -131,14 +131,16 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); };
     }
     if (await p.$("[data-a=win]")) { await p.click(n % 3 ? "[data-a=lose]" : "[data-a=win]"); await p.waitForSelector(".reveal"); }
     if (!shot.rev && await p.$(".reveal .why")) { await p.screenshot({ path: `${OUT}/m10-reveal.png` }); await fits("reveal"); shot.rev = 1; }
-    if (n === 6 && !shot.reload) { shot.reload = 1; await p.reload(); await p.waitForSelector(".reveal"); }
-    await p.click("[data-a=next]"); await p.waitForSelector(".board, .end");
+    if (n === 6 && !shot.reload) { shot.reload = 1; await p.waitForFunction(() => !window.ossSaving(), null, { timeout: 120000 }); await p.reload(); await p.waitForSelector(".reveal"); }
+    const t0 = Date.now(); await p.click("[data-a=next]"); await p.waitForSelector(".board, .end"); slow.push(Date.now() - t0);
     if (n > 80) { check(false, "game did not end"); break; }
   }
   await p.click(".end summary"); await p.screenshot({ path: `${OUT}/m11-end.png` }); await fits("end");
   check(shot.hint, "the department hint appeared at 5 seconds");
   check(elves === 5, "elves on the MC page: " + elves);
   check(n === tsv.length + 2, "everyone played: " + n + " turns for " + (tsv.length + 2) + " people");
+  slow.sort((a, b) => a - b);
+  console.log("next-turn button to new screen: median " + slow[slow.length >> 1] + " ms, slowest " + slow[slow.length - 1] + " ms");
   console.log(JSON.stringify({ turns: n, elves, errors: errs, fails }, null, 1));
   await b.close();
   process.exit(fails.length || errs.length ? 1 : 0);

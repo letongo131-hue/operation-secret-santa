@@ -67,10 +67,12 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; ch
         if (!FNS.includes(m[1])) { status = 404; throw new Error("not found"); }
         const args = JSON.parse(body || "{}"), ks = Object.keys(args);
         const vals = ks.map(k => args[k] && typeof args[k] === "object" && !Array.isArray(args[k]) ? JSON.stringify(args[k]) : args[k]);
+        if (m[1] === "mc_save" && Math.random() < (+process.env.OSS_FAIL || 0)) throw Object.assign(new Error("simulated network failure"), { skip: true });
         const r = await anon.query(`select ${m[1]}(${ks.map((k, i) => `${k} => $${i + 1}`).join(", ")}) as r`, vals);
         out = r.rows[0].r;
-      } catch (e) { if (status === 200) status = 400; out = { code: "P0001", message: e.message }; }
-      setTimeout(() => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(out)); }, 200);
+      } catch (e) { if (status === 200) status = e.skip ? 503 : 400; out = { code: "P0001", message: e.message }; }
+      // OSS_DELAY (ms) and OSS_FAIL (0..1, saves only) simulate slow or flaky venue Wi-Fi
+      setTimeout(() => { res.writeHead(status, { "Content-Type": "application/json" }); res.end(JSON.stringify(out)); }, +process.env.OSS_DELAY || 200);
       return;
     }
     if (u.pathname === "/_registrations") {
