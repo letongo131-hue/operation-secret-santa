@@ -85,7 +85,7 @@ input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 @media (min-width:600px){main{padding-top:44px}h1{font-size:3rem}}
 </style></head><body>
 <main id="app"></main>
-<script src="config.js"></script>
+<script>/* always the latest config.js, never a cached copy */document.write('<script src="config.js?t='+Date.now()+'"><\/script>');</script>
 <script>
 /* Game rules for Operation Secret Santa. Pure logic, no I/O.
  * Used by the MC screen (the real event) and by the demo page. The database only stores the result.
