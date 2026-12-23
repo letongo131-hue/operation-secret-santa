@@ -119,7 +119,26 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); };
   let elves = 0, n = 0, shot = {}; const slow = [];
   for (;;) {
     if (await p.$(".end")) break;
-    if (await p.$(".board")) { n++; await p.click(n % 2 ? ".board button" : "[data-a=rand]"); await p.waitForSelector(".clue, .elf"); }
+    if (await p.$(".board") && n === 2 && !shot.swap) {
+      // a customer visit: someone else plays now, the current player right after
+      shot.swap = 1;
+      const away = (await p.textContent(".turn h1")).trim();
+      await p.click("[data-a=swap]"); await p.waitForSelector("#sq");
+      const target = await p.$eval(".swapitem:nth-child(3)", x => x.childNodes[0].textContent.trim());
+      const q = target.split(" ").slice(-1)[0].normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase();
+      await p.fill("#sq", q); await p.waitForTimeout(200);
+      await p.screenshot({ path: `${OUT}/m9a-swap.png` });
+      await p.click(`.swapitem:has-text("${target}")`); await p.waitForSelector("#dlg", { state: "detached" });
+      check((await p.textContent(".turn h1")).trim() === target, "the chosen stand-in is now playing");
+      check((await p.textContent(".pending")).includes(away), "the person who was away is shown as next");
+      await p.screenshot({ path: `${OUT}/m9b-standin.png` }); await fits("stand-in");
+      shot.away = away;
+    }
+    if (await p.$(".board")) {
+      if (shot.away && shot.checkNext) { check((await p.textContent(".turn h1")).trim() === shot.away, "the person who was away plays right after the stand-in"); shot.away = null; }
+      if (shot.away) shot.checkNext = 1;
+      n++; await p.click(n % 2 ? ".board button" : "[data-a=rand]"); await p.waitForSelector(".clue, .elf");
+    }
     if (await p.$(".elf")) { elves++; if (!shot.elf) { await p.screenshot({ path: `${OUT}/m7-elf.png` }); shot.elf = 1; } await p.click("[data-a=elfok]"); }
     if (await p.$("[data-a=open]")) {
       await p.click("[data-a=open]");

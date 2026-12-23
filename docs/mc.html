@@ -200,7 +200,7 @@ dialog::backdrop{background:#34110fb3}
 .secret h3{font-size:26px}
 .secret .em span{width:64px;font-size:38px;border-radius:12px}
 .secret .em{margin-top:10px;gap:10px}
-.toast{position:fixed;left:50%;bottom:22px;translate:-50% 0;z-index:30;max-width:min(760px,92vw);padding:12px 20px;border-radius:12px;background:var(--ink);color:var(--white);font-weight:600;box-shadow:0 8px 24px #0006}
+.toast{pointer-events:none;position:fixed;left:50%;bottom:22px;translate:-50% 0;z-index:30;max-width:min(760px,92vw);padding:12px 20px;border-radius:12px;background:var(--ink);color:var(--white);font-weight:600;box-shadow:0 8px 24px #0006}
 
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 @media (max-height:640px){:root{--bar:46px}.go{min-height:52px;font-size:19px}.go.big{min-height:60px;font-size:22px}}
@@ -355,6 +355,16 @@ dialog.wide{width:min(760px,94vw)}
 
 /* background saving: only shown when the network is slow or down */
 .savestate{margin-right:10px;padding:4px 12px;border-radius:999px;background:var(--gold);color:var(--ink);font-weight:700;font-size:14px}
+
+/* ----- stand-in player ----- */
+.turn-acts{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end}
+.pending{display:flex;align-items:center;gap:8px;margin-top:6px!important;color:var(--soft);font-size:17px!important}
+.pending b{color:var(--gold)}
+.pending svg.i{color:var(--gold)}
+.swapdlg .swaplist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:44vh;overflow:auto;margin-top:12px;padding:2px}
+.swapitem{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border-radius:10px;background:#f3e6de;color:var(--ink);font-weight:600;text-align:left}
+.swapitem:hover,.swapitem:focus-visible{background:var(--gold)}
+.swapitem span{font-size:12px;font-weight:700;color:var(--red);white-space:nowrap}
 </style>
 </head>
 <body>
@@ -2704,10 +2714,12 @@ var GAME = (function () {
     if (!(first >= 0 && first < n)) first = Math.floor(rnd() * n);
     st.game = {
       ps: players.map(function (p, i) {
-        return { name: p.name, c: p.c, e: p.e.slice(), why: p.why || "", dept: p.dept || "", num: nums[i], done: false };
+        return { name: p.name, c: p.c, e: p.e.slice(), why: p.why || "", dept: p.dept || "", num: nums[i], done: false, played: false };
       }),
       first: first, cur: first, turn: 1, elf: elfTurns(n, rnd),
-      phase: "pick", log: [], t: null, from: null
+      phase: "pick", log: [], t: null, from: null,
+      queue: [],   // people who have given their gift but not played yet, in the order they wait
+      auto: false  // true when the system had to pick the next player itself
     };
     st.undo = [];
     return st.game;
@@ -2725,20 +2737,38 @@ var GAME = (function () {
     st.undo.push({
       nums: g.ps.map(function (p) { return p.num; }),
       done: g.ps.map(function (p) { return p.done ? 1 : 0; }),
+      played: g.ps.map(function (p) { return p.played ? 1 : 0; }), queue: g.queue.slice(), auto: g.auto,
       cur: g.cur, turn: g.turn, phase: g.phase, t: g.t, from: g.from, logLen: g.log.length
     });
     if (st.undo.length > UNDO_LIMIT) st.undo.splice(0, st.undo.length - UNDO_LIMIT);
   }
 
+  /* Who can receive which gift right now. The current player never gets their own gift, and the
+     game must never end with the last player holding only their own gift. Among the rest, gifts
+     whose owner has not played yet come first: then the Santa who just gave can play next, and the
+     chain carries on. (Without stand-ins this is exactly the classic rule: the first player's gift
+     comes out last.) */
+  function allowed(g) {
+    var ps = g.ps, unplayed = [], left = [], i;
+    for (i = 0; i < ps.length; i++) { if (!ps[i].played) unplayed.push(i); if (!ps[i].done) left.push(i); }
+    var own = ps[g.cur].done ? -1 : g.cur;
+    var rest = unplayed.filter(function (j) { return j !== g.cur; });
+    var cand = left.filter(function (t) {
+      if (t === own) return false;
+      var giftsLeft = left.filter(function (x) { return x !== t; });
+      return !(rest.length === 1 && giftsLeft.length === 1 && giftsLeft[0] === rest[0]);
+    });
+    var pref = cand.filter(function (t) { return !ps[t].played; });
+    return { left: left, ok: pref.length ? pref : cand };
+  }
+
   function choose(st, num, rnd) {
     rnd = rnd || Math.random;
     var g = need(st, "pick"), ps = g.ps;
-    var left = [], i;
-    for (i = 0; i < ps.length; i++) if (!ps[i].done) left.push(i);
-    var ok = left.length > 1 ? left.filter(function (j) { return j !== g.first; }) : left;
+    var a = allowed(g), left = a.left, ok = a.ok;
     if (num == null) num = ps[pickOne(ok, rnd)].num;
     var target = null;
-    for (i = 0; i < left.length; i++) if (ps[left[i]].num === num) target = left[i];
+    for (var i = 0; i < left.length; i++) if (ps[left[i]].num === num) target = left[i];
     if (target === null) fail("Món quà số này đã được mở rồi. Hãy chọn số khác.");
     snapshot(st);
     var others = ok.filter(function (j) { return j !== target; });
@@ -2748,7 +2778,7 @@ var GAME = (function () {
       g.from = num;
       target = pickOne(others, rnd);
     } else if (ok.indexOf(target) < 0) {
-      // The first player's gift must be the last one given: swap numbers silently.
+      // A gift that may not come out now (the player's own, or one held back): swap numbers silently.
       var other = pickOne(ok, rnd), t = ps[other].num;
       ps[other].num = ps[target].num; ps[target].num = t;
       target = other;
@@ -2758,27 +2788,49 @@ var GAME = (function () {
     return g;
   }
 
+  /* The MC lets someone else play now (the current player is busy with a customer).
+     The current player waits at the front of the queue and plays right after. */
+  function switchPlayer(st, idx) {
+    var g = need(st, "pick"), p = g.ps[idx];
+    if (!p || p.played) fail("Người này đã nhận quà rồi. Hãy chọn người khác.");
+    if (idx === g.cur) return g;
+    snapshot(st);
+    g.queue = g.queue.filter(function (j) { return j !== idx && j !== g.cur; });
+    g.queue.unshift(g.cur);
+    g.cur = idx;
+    g.auto = false;
+    return g;
+  }
+
   function answer(st, win) {
     var g = need(st, "clue");
     snapshot(st);
     g.ps[g.t].done = true;
+    g.ps[g.cur].played = true;
+    if (!g.ps[g.t].played && g.queue.indexOf(g.t) < 0) g.queue.push(g.t);
     g.log.push({ p: g.cur, s: g.t, win: !!win });
     g.phase = "reveal";
     return g;
   }
 
-  function next(st) {
+  function next(st, rnd) {
+    rnd = rnd || Math.random;
     var g = need(st, "reveal");
     snapshot(st);
-    if (g.log.length === g.ps.length) g.phase = "end";
-    else { g.cur = g.t; g.turn++; g.t = null; g.from = null; g.phase = "pick"; }
+    if (g.log.length === g.ps.length) { g.phase = "end"; return g; }
+    var q = g.queue.filter(function (j) { return !g.ps[j].played; });
+    g.auto = !q.length;
+    if (q.length) { g.cur = q.shift(); g.queue = q; }
+    else g.cur = pickOne(g.ps.map(function (p, j) { return p.played ? -1 : j; }).filter(function (j) { return j >= 0; }), rnd);
+    g.turn++; g.t = null; g.from = null; g.phase = "pick";
     return g;
   }
 
   function undo(st) {
     if (!st.game || !st.undo.length) fail("Không còn bước nào để quay lại.");
     var s = st.undo.pop(), g = st.game;
-    g.ps.forEach(function (p, i) { p.num = s.nums[i]; p.done = !!s.done[i]; });
+    g.ps.forEach(function (p, i) { p.num = s.nums[i]; p.done = !!s.done[i]; p.played = !!(s.played && s.played[i]); });
+    g.queue = (s.queue || []).slice(); g.auto = !!s.auto;
     g.cur = s.cur; g.turn = s.turn; g.phase = s.phase; g.t = s.t; g.from = s.from;
     g.log.length = s.logLen;
   }
@@ -2807,7 +2859,11 @@ var GAME = (function () {
     if (g.phase === "pick") {
       var used = {};
       ps.forEach(function (p) { if (p.done) used[p.num] = 1; });
-      v.turn = g.turn; v.player = ps[g.cur].name; v.last = g.log.length === n - 1;
+      v.turn = g.turn; v.player = ps[g.cur].name; v.last = g.log.length === n - 1; v.auto = !!g.auto;
+      v.pending = (g.queue || []).filter(function (j) { return j !== g.cur && !ps[j].played; }).map(function (j) { return ps[j].name; });
+      v.others = ps.map(function (p, j) { return { i: j, name: p.name, played: p.played, waiting: (g.queue || []).indexOf(j) >= 0 }; })
+        .filter(function (x) { return !x.played && x.i !== g.cur; }).map(function (x) { return { i: x.i, name: x.name, waiting: x.waiting }; })
+        .sort(function (a, b) { return a.name.localeCompare(b.name, "vi"); });
       v.board = [];
       for (var k = 1; k <= n; k++) v.board.push({ n: k, used: !!used[k] });
     } else if (g.phase === "clue") {
@@ -2820,6 +2876,8 @@ var GAME = (function () {
       var r = ps[g.t];
       v.turn = g.turn; v.player = ps[g.cur].name; v.santa = r.name; v.c = r.c; v.codename = codename(r.c);
       v.emojis = r.e.slice(); v.why = r.why; v.win = g.log[g.log.length - 1].win; v.final = g.log.length === n;
+      var nq = (g.queue || []).filter(function (j) { return !ps[j].played; });
+      v.nextName = nq.length ? ps[nq[0]].name : null;
     } else {
       v.log = g.log.map(function (x) { return { santa: ps[x.s].name, player: ps[x.p].name, win: x.win }; });
     }
@@ -2828,7 +2886,7 @@ var GAME = (function () {
 
   return {
     SHAPES: SHAPES, MOODS: MOODS, CODENAMES: CODENAMES, codename: codename, elfCount: elfCount, elfTurns: elfTurns,
-    nameKey: nameKey, nameAlias: nameAlias, start: start, choose: choose, answer: answer, next: next, undo: undo, reset: reset, view: view, shuffle: shuffle
+    nameKey: nameKey, nameAlias: nameAlias, start: start, choose: choose, switchPlayer: switchPlayer, answer: answer, next: next, undo: undo, reset: reset, view: view, shuffle: shuffle
   };
 })();
 if (typeof module !== "undefined") module.exports = GAME;
@@ -3000,6 +3058,7 @@ var LOCAL = {
   tra(st, du) { GAME.answer(st, !!du.win); },
   tiep(st) { GAME.next(st); },
   lui(st) { GAME.undo(st); },
+  doi(st, du) { GAME.switchPlayer(st, +du.i); },
   lamLai(st, du) { if (du.confirm !== true) throw new Error("Hãy bấm lần nữa để xác nhận."); GAME.reset(st); }
 };
 /* Every step shows at once: the rules run here, so the screen never waits for the network.
@@ -3160,7 +3219,6 @@ function setup() {
     <figure class="qrcard"><div class="code">${qrSvg(signupUrl())}</div><figcaption>Quét để xác nhận tham gia</figcaption></figure>
     <button class="go big" data-a="start" data-primary ${ps.length < 2 ? "disabled" : ""}>${I("gift")}Bắt đầu trò chơi</button>
     <button class="btn" data-a="add">${I("plus")}Thêm người</button>
-    <p class="side-hint">Bấm vào một tên để đưa người đó về danh sách chưa xác nhận (vắng mặt, nhầm tên).</p>
   </aside></div>`;
 }
 
@@ -3212,9 +3270,10 @@ function firstPick() {
 }
 
 function pick() {
-  var label = V.turn === 1 ? "Người mở màn" : V.last ? "Món quà cuối cùng thuộc về" : "Đến lượt";
-  return `<div class="stage"><div class="turn"><div><p>${label}</p><h1>${esc(V.player)}</h1></div>
-  <button class="go big" data-a="rand" data-primary>${I("dice")}Chọn ngẫu nhiên</button></div>
+  var label = V.turn === 1 ? "Người mở màn" : V.last ? "Món quà cuối cùng thuộc về" : V.auto ? "Hệ thống chọn ngẫu nhiên: đến lượt" : "Đến lượt";
+  return `<div class="stage"><div class="turn"><div><p>${label}</p><h1>${esc(V.player)}</h1>
+  ${V.pending.length ? `<p class="pending">${I("clock")}Chờ đến lượt ngay sau: <b>${V.pending.map(esc).join(", ")}</b></p>` : ""}</div>
+  <div class="turn-acts">${V.others.length ? `<button class="btn" data-a="swap">${I("refresh")}Đổi người chơi</button>` : ""}<button class="go big" data-a="rand" data-primary>${I("dice")}Chọn ngẫu nhiên</button></div></div>
   <div class="board" id="board" role="group" aria-label="Chọn món quà">${V.board.map(b => b.used ? `<i aria-hidden="true"></i>` : `<button data-a="num" data-v="${b.n}" aria-label="Quà số ${b.n}" style="--b:${COL[(b.n - 1) * 3 % 8]}">${b.n}</button>`).join("")}</div></div>`;
 }
 
@@ -3240,7 +3299,7 @@ function reveal() {
   <div class="card">${av(V.c)}<p>${codeHTML(V.c)} chính là</p><div class="name display">${esc(V.santa)}</div>
   <div class="mini" aria-hidden="true">${V.emojis.map(x => `<span>${esc(x)}</span>`).join("")}</div>${V.why ? `<p class="why">Giải mã: ${esc(V.why)}</p>` : ""}</div>
   <p class="say">Mời <b>${esc(V.santa)}</b> lên trao quà cho <b>${esc(V.player)}</b>.${V.win ? ` ${esc(V.player)} nhận thêm một món quà nhỏ!` : ""}</p>
-  <button class="go big" data-a="next" data-primary>${V.final ? `${I("gift")}Kết thúc chiến dịch` : `Đã trao quà, đến lượt ${esc(V.santa)}${I("arrow")}`}</button></div></div>`;
+  <button class="go big" data-a="next" data-primary>${V.final ? `${I("gift")}Kết thúc chiến dịch` : V.nextName ? `Đã trao quà, đến lượt ${esc(V.nextName)}${I("arrow")}` : `Đã trao quà, chọn người chơi tiếp${I("arrow")}`}</button></div></div>`;
 }
 
 function end() {
@@ -3358,6 +3417,20 @@ function qrDialog() {
   <div class="qrs one"><figure><div class="code">${qrSvg(u)}</div><figcaption>Quét để xác nhận tham gia</figcaption><p class="url">${esc(u)}</p></figure></div>
   <div class="acts noprint"><button class="btn" data-a="print">In</button><button class="go" data-a="close">Xong</button></div></div>`);
 }
+/* Someone is away (a customer visit): the MC picks who plays now; the current player plays right after. */
+function swapDialog() {
+  dialog(`<div class="dlg swapdlg"><h2>Đổi người chơi</h2>
+  <p class="note"><b>${esc(V.player)}</b> đang bận? Chọn người chơi thay. ${esc(V.player)} sẽ được ưu tiên chơi ngay sau lượt này.</p>
+  <label for="sq">Tìm tên</label><input id="sq" autocomplete="off" placeholder="Gõ vài chữ của tên, không cần dấu">
+  <div class="swaplist" id="sl" role="listbox" aria-label="Những người chưa chơi"></div>
+  <div class="acts"><button class="btn" data-a="close">Hủy</button></div></div>`);
+  swapList(""); $("#sq").focus();
+}
+function swapList(q) {
+  var k = GAME.nameKey(q), list = V.others.filter(function (o) { return !k || GAME.nameKey(o.name).indexOf(k) >= 0; });
+  $("#sl").innerHTML = list.length ? list.map(o => `<button class="swapitem" data-a="swapto" data-v="${o.i}" role="option">${esc(o.name)}${o.waiting ? `<span>đang chờ</span>` : ""}</button>`).join("")
+    : `<p class="note">Không tìm thấy ai chưa chơi có tên này.</p>`;
+}
 function removeDialog(id, name) {
   dialog(`<div class="dlg"><h2>Đưa ${esc(name)} về danh sách chưa xác nhận?</h2>
   <p class="note">Dùng khi người này vắng mặt hoặc xác nhận nhầm. Họ có thể quét mã QR để xác nhận lại bất cứ lúc nào trước khi trò chơi bắt đầu.</p>
@@ -3387,6 +3460,12 @@ var ACT = {
   lobby() { pre = null; lastKey = ""; render(); refresh(true); },
   async firstrand() { var r = await call("batDau", {}); if (r) { pre = null; msg = ""; spin(r.spin, V.player); } },
   async first(v) { var r = await call("batDau", { first: v }); if (r) { pre = null; msg = ""; spin(null, V.player); } },
+  swap: swapDialog,
+  async swapto(v) {
+    var away = V.player, now = (V.others.find(function (o) { return String(o.i) === String(v); }) || {}).name;
+    ACT.close();
+    if (await call("doi", { i: +v })) { render(); toast(`Đến lượt ${now}. ${away} sẽ chơi ngay sau.`, 5000); }
+  },
   async rand() { if (await call("chon", { num: null })) { opened = null; stopTimer(); left = 10; if (V.from == null) SFX.pick(); render(); } },
   async num(v) { if (await call("chon", { num: +v })) { opened = null; stopTimer(); left = 10; if (V.from == null) SFX.pick(); render(); } },
   elfok() { $("#ov").innerHTML = ""; var b = $("[data-primary]"); if (b) b.focus(); },
@@ -3418,6 +3497,7 @@ addEventListener("keydown", function (e) {
   if (e.key === "ArrowLeft" && pre.step) { e.preventDefault(); ACT.gprev(); }
 });
 addEventListener("input", function (e) {
+  if (e.target.id === "sq") swapList(e.target.value);
   if (e.target.id === "ae") { var m = e.target.value.match(EMRE) || []; if (m.length) { m.forEach(aAdd); e.target.value = ""; } }
 });
 

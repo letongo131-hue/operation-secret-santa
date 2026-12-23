@@ -44,6 +44,7 @@ var LOCAL = {
   tra(st, du) { GAME.answer(st, !!du.win); },
   tiep(st) { GAME.next(st); },
   lui(st) { GAME.undo(st); },
+  doi(st, du) { GAME.switchPlayer(st, +du.i); },
   lamLai(st, du) { if (du.confirm !== true) throw new Error("Hãy bấm lần nữa để xác nhận."); GAME.reset(st); }
 };
 /* Every step shows at once: the rules run here, so the screen never waits for the network.
@@ -204,7 +205,6 @@ function setup() {
     <figure class="qrcard"><div class="code">${qrSvg(signupUrl())}</div><figcaption>Quét để xác nhận tham gia</figcaption></figure>
     <button class="go big" data-a="start" data-primary ${ps.length < 2 ? "disabled" : ""}>${I("gift")}Bắt đầu trò chơi</button>
     <button class="btn" data-a="add">${I("plus")}Thêm người</button>
-    <p class="side-hint">Bấm vào một tên để đưa người đó về danh sách chưa xác nhận (vắng mặt, nhầm tên).</p>
   </aside></div>`;
 }
 
@@ -256,9 +256,10 @@ function firstPick() {
 }
 
 function pick() {
-  var label = V.turn === 1 ? "Người mở màn" : V.last ? "Món quà cuối cùng thuộc về" : "Đến lượt";
-  return `<div class="stage"><div class="turn"><div><p>${label}</p><h1>${esc(V.player)}</h1></div>
-  <button class="go big" data-a="rand" data-primary>${I("dice")}Chọn ngẫu nhiên</button></div>
+  var label = V.turn === 1 ? "Người mở màn" : V.last ? "Món quà cuối cùng thuộc về" : V.auto ? "Hệ thống chọn ngẫu nhiên: đến lượt" : "Đến lượt";
+  return `<div class="stage"><div class="turn"><div><p>${label}</p><h1>${esc(V.player)}</h1>
+  ${V.pending.length ? `<p class="pending">${I("clock")}Chờ đến lượt ngay sau: <b>${V.pending.map(esc).join(", ")}</b></p>` : ""}</div>
+  <div class="turn-acts">${V.others.length ? `<button class="btn" data-a="swap">${I("refresh")}Đổi người chơi</button>` : ""}<button class="go big" data-a="rand" data-primary>${I("dice")}Chọn ngẫu nhiên</button></div></div>
   <div class="board" id="board" role="group" aria-label="Chọn món quà">${V.board.map(b => b.used ? `<i aria-hidden="true"></i>` : `<button data-a="num" data-v="${b.n}" aria-label="Quà số ${b.n}" style="--b:${COL[(b.n - 1) * 3 % 8]}">${b.n}</button>`).join("")}</div></div>`;
 }
 
@@ -284,7 +285,7 @@ function reveal() {
   <div class="card">${av(V.c)}<p>${codeHTML(V.c)} chính là</p><div class="name display">${esc(V.santa)}</div>
   <div class="mini" aria-hidden="true">${V.emojis.map(x => `<span>${esc(x)}</span>`).join("")}</div>${V.why ? `<p class="why">Giải mã: ${esc(V.why)}</p>` : ""}</div>
   <p class="say">Mời <b>${esc(V.santa)}</b> lên trao quà cho <b>${esc(V.player)}</b>.${V.win ? ` ${esc(V.player)} nhận thêm một món quà nhỏ!` : ""}</p>
-  <button class="go big" data-a="next" data-primary>${V.final ? `${I("gift")}Kết thúc chiến dịch` : `Đã trao quà, đến lượt ${esc(V.santa)}${I("arrow")}`}</button></div></div>`;
+  <button class="go big" data-a="next" data-primary>${V.final ? `${I("gift")}Kết thúc chiến dịch` : V.nextName ? `Đã trao quà, đến lượt ${esc(V.nextName)}${I("arrow")}` : `Đã trao quà, chọn người chơi tiếp${I("arrow")}`}</button></div></div>`;
 }
 
 function end() {
@@ -402,6 +403,20 @@ function qrDialog() {
   <div class="qrs one"><figure><div class="code">${qrSvg(u)}</div><figcaption>Quét để xác nhận tham gia</figcaption><p class="url">${esc(u)}</p></figure></div>
   <div class="acts noprint"><button class="btn" data-a="print">In</button><button class="go" data-a="close">Xong</button></div></div>`);
 }
+/* Someone is away (a customer visit): the MC picks who plays now; the current player plays right after. */
+function swapDialog() {
+  dialog(`<div class="dlg swapdlg"><h2>Đổi người chơi</h2>
+  <p class="note"><b>${esc(V.player)}</b> đang bận? Chọn người chơi thay. ${esc(V.player)} sẽ được ưu tiên chơi ngay sau lượt này.</p>
+  <label for="sq">Tìm tên</label><input id="sq" autocomplete="off" placeholder="Gõ vài chữ của tên, không cần dấu">
+  <div class="swaplist" id="sl" role="listbox" aria-label="Những người chưa chơi"></div>
+  <div class="acts"><button class="btn" data-a="close">Hủy</button></div></div>`);
+  swapList(""); $("#sq").focus();
+}
+function swapList(q) {
+  var k = GAME.nameKey(q), list = V.others.filter(function (o) { return !k || GAME.nameKey(o.name).indexOf(k) >= 0; });
+  $("#sl").innerHTML = list.length ? list.map(o => `<button class="swapitem" data-a="swapto" data-v="${o.i}" role="option">${esc(o.name)}${o.waiting ? `<span>đang chờ</span>` : ""}</button>`).join("")
+    : `<p class="note">Không tìm thấy ai chưa chơi có tên này.</p>`;
+}
 function removeDialog(id, name) {
   dialog(`<div class="dlg"><h2>Đưa ${esc(name)} về danh sách chưa xác nhận?</h2>
   <p class="note">Dùng khi người này vắng mặt hoặc xác nhận nhầm. Họ có thể quét mã QR để xác nhận lại bất cứ lúc nào trước khi trò chơi bắt đầu.</p>
@@ -431,6 +446,12 @@ var ACT = {
   lobby() { pre = null; lastKey = ""; render(); refresh(true); },
   async firstrand() { var r = await call("batDau", {}); if (r) { pre = null; msg = ""; spin(r.spin, V.player); } },
   async first(v) { var r = await call("batDau", { first: v }); if (r) { pre = null; msg = ""; spin(null, V.player); } },
+  swap: swapDialog,
+  async swapto(v) {
+    var away = V.player, now = (V.others.find(function (o) { return String(o.i) === String(v); }) || {}).name;
+    ACT.close();
+    if (await call("doi", { i: +v })) { render(); toast(`Đến lượt ${now}. ${away} sẽ chơi ngay sau.`, 5000); }
+  },
   async rand() { if (await call("chon", { num: null })) { opened = null; stopTimer(); left = 10; if (V.from == null) SFX.pick(); render(); } },
   async num(v) { if (await call("chon", { num: +v })) { opened = null; stopTimer(); left = 10; if (V.from == null) SFX.pick(); render(); } },
   elfok() { $("#ov").innerHTML = ""; var b = $("[data-primary]"); if (b) b.focus(); },
@@ -462,6 +483,7 @@ addEventListener("keydown", function (e) {
   if (e.key === "ArrowLeft" && pre.step) { e.preventDefault(); ACT.gprev(); }
 });
 addEventListener("input", function (e) {
+  if (e.target.id === "sq") swapList(e.target.value);
   if (e.target.id === "ae") { var m = e.target.value.match(EMRE) || []; if (m.length) { m.forEach(aAdd); e.target.value = ""; } }
 });
 

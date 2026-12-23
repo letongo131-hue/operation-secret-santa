@@ -172,10 +172,12 @@ var GAME = (function () {
     if (!(first >= 0 && first < n)) first = Math.floor(rnd() * n);
     st.game = {
       ps: players.map(function (p, i) {
-        return { name: p.name, c: p.c, e: p.e.slice(), why: p.why || "", dept: p.dept || "", num: nums[i], done: false };
+        return { name: p.name, c: p.c, e: p.e.slice(), why: p.why || "", dept: p.dept || "", num: nums[i], done: false, played: false };
       }),
       first: first, cur: first, turn: 1, elf: elfTurns(n, rnd),
-      phase: "pick", log: [], t: null, from: null
+      phase: "pick", log: [], t: null, from: null,
+      queue: [],   // people who have given their gift but not played yet, in the order they wait
+      auto: false  // true when the system had to pick the next player itself
     };
     st.undo = [];
     return st.game;
@@ -193,20 +195,38 @@ var GAME = (function () {
     st.undo.push({
       nums: g.ps.map(function (p) { return p.num; }),
       done: g.ps.map(function (p) { return p.done ? 1 : 0; }),
+      played: g.ps.map(function (p) { return p.played ? 1 : 0; }), queue: g.queue.slice(), auto: g.auto,
       cur: g.cur, turn: g.turn, phase: g.phase, t: g.t, from: g.from, logLen: g.log.length
     });
     if (st.undo.length > UNDO_LIMIT) st.undo.splice(0, st.undo.length - UNDO_LIMIT);
   }
 
+  /* Who can receive which gift right now. The current player never gets their own gift, and the
+     game must never end with the last player holding only their own gift. Among the rest, gifts
+     whose owner has not played yet come first: then the Santa who just gave can play next, and the
+     chain carries on. (Without stand-ins this is exactly the classic rule: the first player's gift
+     comes out last.) */
+  function allowed(g) {
+    var ps = g.ps, unplayed = [], left = [], i;
+    for (i = 0; i < ps.length; i++) { if (!ps[i].played) unplayed.push(i); if (!ps[i].done) left.push(i); }
+    var own = ps[g.cur].done ? -1 : g.cur;
+    var rest = unplayed.filter(function (j) { return j !== g.cur; });
+    var cand = left.filter(function (t) {
+      if (t === own) return false;
+      var giftsLeft = left.filter(function (x) { return x !== t; });
+      return !(rest.length === 1 && giftsLeft.length === 1 && giftsLeft[0] === rest[0]);
+    });
+    var pref = cand.filter(function (t) { return !ps[t].played; });
+    return { left: left, ok: pref.length ? pref : cand };
+  }
+
   function choose(st, num, rnd) {
     rnd = rnd || Math.random;
     var g = need(st, "pick"), ps = g.ps;
-    var left = [], i;
-    for (i = 0; i < ps.length; i++) if (!ps[i].done) left.push(i);
-    var ok = left.length > 1 ? left.filter(function (j) { return j !== g.first; }) : left;
+    var a = allowed(g), left = a.left, ok = a.ok;
     if (num == null) num = ps[pickOne(ok, rnd)].num;
     var target = null;
-    for (i = 0; i < left.length; i++) if (ps[left[i]].num === num) target = left[i];
+    for (var i = 0; i < left.length; i++) if (ps[left[i]].num === num) target = left[i];
     if (target === null) fail("Món quà số này đã được mở rồi. Hãy chọn số khác.");
     snapshot(st);
     var others = ok.filter(function (j) { return j !== target; });
@@ -216,7 +236,7 @@ var GAME = (function () {
       g.from = num;
       target = pickOne(others, rnd);
     } else if (ok.indexOf(target) < 0) {
-      // The first player's gift must be the last one given: swap numbers silently.
+      // A gift that may not come out now (the player's own, or one held back): swap numbers silently.
       var other = pickOne(ok, rnd), t = ps[other].num;
       ps[other].num = ps[target].num; ps[target].num = t;
       target = other;
@@ -226,27 +246,49 @@ var GAME = (function () {
     return g;
   }
 
+  /* The MC lets someone else play now (the current player is busy with a customer).
+     The current player waits at the front of the queue and plays right after. */
+  function switchPlayer(st, idx) {
+    var g = need(st, "pick"), p = g.ps[idx];
+    if (!p || p.played) fail("Người này đã nhận quà rồi. Hãy chọn người khác.");
+    if (idx === g.cur) return g;
+    snapshot(st);
+    g.queue = g.queue.filter(function (j) { return j !== idx && j !== g.cur; });
+    g.queue.unshift(g.cur);
+    g.cur = idx;
+    g.auto = false;
+    return g;
+  }
+
   function answer(st, win) {
     var g = need(st, "clue");
     snapshot(st);
     g.ps[g.t].done = true;
+    g.ps[g.cur].played = true;
+    if (!g.ps[g.t].played && g.queue.indexOf(g.t) < 0) g.queue.push(g.t);
     g.log.push({ p: g.cur, s: g.t, win: !!win });
     g.phase = "reveal";
     return g;
   }
 
-  function next(st) {
+  function next(st, rnd) {
+    rnd = rnd || Math.random;
     var g = need(st, "reveal");
     snapshot(st);
-    if (g.log.length === g.ps.length) g.phase = "end";
-    else { g.cur = g.t; g.turn++; g.t = null; g.from = null; g.phase = "pick"; }
+    if (g.log.length === g.ps.length) { g.phase = "end"; return g; }
+    var q = g.queue.filter(function (j) { return !g.ps[j].played; });
+    g.auto = !q.length;
+    if (q.length) { g.cur = q.shift(); g.queue = q; }
+    else g.cur = pickOne(g.ps.map(function (p, j) { return p.played ? -1 : j; }).filter(function (j) { return j >= 0; }), rnd);
+    g.turn++; g.t = null; g.from = null; g.phase = "pick";
     return g;
   }
 
   function undo(st) {
     if (!st.game || !st.undo.length) fail("Không còn bước nào để quay lại.");
     var s = st.undo.pop(), g = st.game;
-    g.ps.forEach(function (p, i) { p.num = s.nums[i]; p.done = !!s.done[i]; });
+    g.ps.forEach(function (p, i) { p.num = s.nums[i]; p.done = !!s.done[i]; p.played = !!(s.played && s.played[i]); });
+    g.queue = (s.queue || []).slice(); g.auto = !!s.auto;
     g.cur = s.cur; g.turn = s.turn; g.phase = s.phase; g.t = s.t; g.from = s.from;
     g.log.length = s.logLen;
   }
@@ -275,7 +317,11 @@ var GAME = (function () {
     if (g.phase === "pick") {
       var used = {};
       ps.forEach(function (p) { if (p.done) used[p.num] = 1; });
-      v.turn = g.turn; v.player = ps[g.cur].name; v.last = g.log.length === n - 1;
+      v.turn = g.turn; v.player = ps[g.cur].name; v.last = g.log.length === n - 1; v.auto = !!g.auto;
+      v.pending = (g.queue || []).filter(function (j) { return j !== g.cur && !ps[j].played; }).map(function (j) { return ps[j].name; });
+      v.others = ps.map(function (p, j) { return { i: j, name: p.name, played: p.played, waiting: (g.queue || []).indexOf(j) >= 0 }; })
+        .filter(function (x) { return !x.played && x.i !== g.cur; }).map(function (x) { return { i: x.i, name: x.name, waiting: x.waiting }; })
+        .sort(function (a, b) { return a.name.localeCompare(b.name, "vi"); });
       v.board = [];
       for (var k = 1; k <= n; k++) v.board.push({ n: k, used: !!used[k] });
     } else if (g.phase === "clue") {
@@ -288,6 +334,8 @@ var GAME = (function () {
       var r = ps[g.t];
       v.turn = g.turn; v.player = ps[g.cur].name; v.santa = r.name; v.c = r.c; v.codename = codename(r.c);
       v.emojis = r.e.slice(); v.why = r.why; v.win = g.log[g.log.length - 1].win; v.final = g.log.length === n;
+      var nq = (g.queue || []).filter(function (j) { return !ps[j].played; });
+      v.nextName = nq.length ? ps[nq[0]].name : null;
     } else {
       v.log = g.log.map(function (x) { return { santa: ps[x.s].name, player: ps[x.p].name, win: x.win }; });
     }
@@ -296,7 +344,7 @@ var GAME = (function () {
 
   return {
     SHAPES: SHAPES, MOODS: MOODS, CODENAMES: CODENAMES, codename: codename, elfCount: elfCount, elfTurns: elfTurns,
-    nameKey: nameKey, nameAlias: nameAlias, start: start, choose: choose, answer: answer, next: next, undo: undo, reset: reset, view: view, shuffle: shuffle
+    nameKey: nameKey, nameAlias: nameAlias, start: start, choose: choose, switchPlayer: switchPlayer, answer: answer, next: next, undo: undo, reset: reset, view: view, shuffle: shuffle
   };
 })();
 if (typeof module !== "undefined") module.exports = GAME;

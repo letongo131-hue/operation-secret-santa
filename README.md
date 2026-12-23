@@ -55,6 +55,7 @@ To change the list later, edit `data/danh-sach.tsv`, run `node tools/list-to-sql
 - Someone absent or confirmed by mistake: click their name and confirm. They go back to "Chưa xác nhận" and can scan again to rejoin.
 - Press **Bắt đầu trò chơi**. A 6-step walkthrough plays one example turn with "Hiếu Thứ Hai" so you can explain the rules to the room (→ and ← keys also work). Then choose who opens: **Quay ngẫu nhiên**, or click a name.
 - Each turn: the player picks a button (or **Chọn ngẫu nhiên**) → **Mở 3 emoji và đếm 10 giây** → at 5 seconds left the department hint appears by itself → **Đoán đúng** or **Chưa đúng** → the reveal shows the Santa and decodes the emoji riddle → the Santa hands over the gift → next.
+- Someone busy with a customer when it's their turn? Press **Đổi người chơi**, search the name of someone else who hasn't played yet (accents optional) and click it. That person plays now; the one who was busy is shown as "Chờ đến lượt ngay sau" and plays right after. Nobody can draw their own gift, and the last gift is never the last player's own.
 - **Quay lại** undoes one step. **Chơi lại từ đầu** (press twice) clears the game but keeps every confirmation.
 - Every step is saved in the database. If the laptop or browser restarts, open the MC screen again: it resumes on the same turn. Keep only one MC screen open; a second one is refused if it is out of date.
 

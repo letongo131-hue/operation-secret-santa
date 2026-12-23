@@ -124,3 +124,81 @@ test("the MC can choose who opens", () => {
     assert.strictEqual(g.log[5].s, k, "the chosen opener's gift is still given last");
   }
 });
+
+/* Stand-ins: the MC lets someone else play while the current player is away (a customer visit). */
+function playWithStandIns(n, r, rate, strategy = "random") {
+  const st = { game: null, undo: [] };
+  const g = GAME.start(st, players(n), r);
+  let switches = 0;
+  while (g.phase !== "end") {
+    if (r() < rate) {
+      const v = GAME.view(st);
+      if (v.others.length) {
+        const away = g.cur, pick = v.others[Math.floor(r() * v.others.length)];
+        GAME.switchPlayer(st, pick.i); switches++;
+        assert.strictEqual(g.cur, pick.i);
+        assert.strictEqual(g.queue[0], away, "the person who was away waits at the front");
+        assert.ok(GAME.view(st).pending.includes(g.ps[away].name));
+        if (r() < 0.2) { GAME.undo(st); assert.strictEqual(g.cur, away, "undo brings the original player back"); GAME.switchPlayer(st, pick.i); }
+        // the stand-in plays; then the person who was away comes next
+        const left = g.ps.filter(p => !p.done);
+        GAME.choose(st, strategy === "own" && !g.ps[g.cur].done ? g.ps[g.cur].num : left[Math.floor(r() * left.length)].num, r);
+        assert.notStrictEqual(g.t, g.cur, "a stand-in never draws their own gift");
+        GAME.answer(st, r() < .5);
+        GAME.next(st, r);
+        if (g.phase !== "end" && !g.ps[away].played) assert.strictEqual(g.cur, away, "the person who was away plays right after the stand-in");
+        continue;
+      }
+    }
+    const left = g.ps.filter(p => !p.done);
+    GAME.choose(st, strategy === "own" && !g.ps[g.cur].done ? g.ps[g.cur].num : left[Math.floor(r() * left.length)].num, r);
+    assert.notStrictEqual(g.t, g.cur, "nobody draws their own gift");
+    GAME.answer(st, r() < .5);
+    GAME.next(st, r);
+  }
+  return { g, switches };
+}
+
+test("stand-ins: thousands of games, everyone plays once, every gift once, nobody gets their own", () => {
+  const r = rng(11);
+  let total = 0;
+  for (const n of [2, 3, 5, 12, 46, 64])
+    for (const rate of [0.05, 0.2, 0.5])
+      for (const strategy of ["random", "own"])
+        for (let k = 0; k < 250; k++) {
+          const { g, switches } = playWithStandIns(n, r, rate, strategy);
+          total += switches;
+          const log = g.log;
+          assert.strictEqual(log.length, n);
+          assert.deepStrictEqual(log.map(x => x.p).sort((a, b) => a - b), [...Array(n).keys()], "everyone plays once");
+          assert.deepStrictEqual(log.map(x => x.s).sort((a, b) => a - b), [...Array(n).keys()], "every gift is given once");
+          assert.ok(log.every(x => x.p !== x.s), "nobody receives their own gift");
+        }
+  assert.ok(total > 10000, "stand-ins were exercised: " + total);
+});
+
+test("stand-ins: the views still never name an upcoming Santa", () => {
+  const r = rng(12);
+  for (let k = 0; k < 100; k++) {
+    const st = { game: null, undo: [] };
+    const g = GAME.start(st, players(20), r);
+    while (g.phase !== "end") {
+      const v = GAME.view(st);
+      if (v.others.length && r() < 0.3) GAME.switchPlayer(st, v.others[0].i);
+      GAME.choose(st, null, r);
+      checkView(st);
+      GAME.answer(st, true); GAME.next(st, r);
+    }
+  }
+});
+
+test("switching is refused outside the pick step and for someone who already played", () => {
+  const r = rng(13);
+  const st = { game: null, undo: [] };
+  const g = GAME.start(st, players(6), r);
+  GAME.choose(st, null, r);
+  assert.throws(() => GAME.switchPlayer(st, (g.cur + 1) % 6), /bước khác/);
+  GAME.answer(st, true); GAME.next(st, r);
+  const done = g.log[0].p;
+  assert.throws(() => GAME.switchPlayer(st, done), /đã nhận quà/);
+});
