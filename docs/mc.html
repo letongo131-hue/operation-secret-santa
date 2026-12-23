@@ -365,6 +365,51 @@ dialog.wide{width:min(760px,94vw)}
 .swapitem{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border-radius:10px;background:#f3e6de;color:var(--ink);font-weight:600;text-align:left}
 .swapitem:hover,.swapitem:focus-visible{background:var(--gold)}
 .swapitem span{font-size:12px;font-weight:700;color:var(--red);white-space:nowrap}
+
+/* ===== lobby, design B: Trụ sở Đặc vụ Santa ===== */
+.lobby.hq{grid-template-columns:minmax(0,1fr) 268px;grid-template-rows:auto minmax(0,1fr);gap:18px 26px;padding-top:4px}
+.hero{grid-column:1/-1;position:relative;z-index:1;height:clamp(150px,25vh,176px);background:var(--green);border-radius:20px;outline:2px dashed #fffaf266;outline-offset:-10px}
+.hero-santa{position:absolute;left:22px;bottom:-6px}
+.hero-santa svg{display:block;height:clamp(170px,28vh,197px);width:auto;overflow:visible}
+@media (prefers-reduced-motion:no-preference){.hero-santa .shades{animation:peek 4s ease-in-out infinite}}
+@keyframes peek{0%,80%,100%{transform:none}86%,94%{transform:translateY(-6px)}}
+.hero-text{position:absolute;left:clamp(190px,17vw,224px);top:50%;translate:0 -50%;right:330px}
+.hero-text h1{font-size:clamp(32px,5.8vh,42px)}
+.hero-text p{color:var(--mint);font-size:17px;margin-top:8px}
+.hero-tree{position:absolute;right:196px;bottom:-4px}
+.hero-tree svg{display:block;height:clamp(110px,19vh,134px);width:auto;overflow:visible}
+.tree .bulb{animation:twinkle 2.2s ease-in-out infinite alternate}
+@media (prefers-reduced-motion:reduce){.tree .bulb{animation:none}}
+.hero-count{position:absolute;right:28px;top:50%;translate:0 -50%;text-align:center;line-height:1}
+.hero-count b{font:800 clamp(52px,9.5vh,68px)/1 var(--display);color:var(--gold);font-variant-numeric:tabular-nums}
+.hero-count small{font:800 clamp(24px,4vh,30px)/1 var(--display);color:var(--mint)}
+.hero-count span{display:block;color:var(--mint);font-weight:600;font-size:15px;margin-top:6px}
+.badges{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));grid-auto-rows:max-content;align-content:start;gap:9px;padding:4px;margin:-4px;scrollbar-color:#fffaf266 transparent}
+.badge{display:flex;flex-direction:column;text-align:left;background:var(--white);color:var(--ink);border-radius:12px;overflow:hidden;box-shadow:0 3px 0 #0000002e;transition:transform .18s var(--ease),box-shadow .18s}
+.badge:hover{transform:translateY(-2px) rotate(-1deg);box-shadow:0 6px 0 #0000002e}
+.badge .bh{display:flex;justify-content:space-between;background:var(--green);color:var(--gold);font:700 11px/1 'Be Vietnam Pro',sans-serif;text-transform:uppercase;padding:5px 10px;font-variant-numeric:tabular-nums}
+.badge .bn{display:flex;align-items:center;gap:8px;padding:7px 10px 8px;font-weight:700;font-size:14px;line-height:1.25}
+.badge .hat{width:18px;height:18px;flex:none}
+.badge.new{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:no-preference){.badge.new{animation:arrive .9s var(--ease) both}}
+.lobby.hq .waitrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:12px;padding-top:10px;border-top:2px dashed #fffaf238;max-height:84px;overflow:auto}
+.lobby.hq .wl{color:var(--soft);font-weight:700;font-size:14px;margin:0 4px 0 0}
+.lobby.hq .wt{border:1.5px dashed #fffaf266;color:var(--soft);border-radius:999px;padding:2px 11px;font-size:13px}
+.lobby.hq .qrcard{position:relative;padding:12px 14px 12px}
+.qrlabel{font:800 13px/1 'Be Vietnam Pro',sans-serif;color:var(--red);text-transform:uppercase;margin-bottom:8px}
+.lobby.hq .qrcard .code svg{max-width:196px}
+.stamp{position:absolute;right:-12px;top:-14px;rotate:12deg;border:3px solid var(--red);color:var(--red);background:var(--white);border-radius:8px;padding:2px 9px;font:800 14px/1.3 var(--display);text-transform:uppercase}
+.lobby.hq .lobby-side .go.big{font-size:21px;white-space:nowrap;padding:10px 16px}
+.lobby.hq .badges{scrollbar-width:thin}
+/* the reveal fits 1280x720 even with a long riddle */
+.reveal{gap:clamp(8px,1.4vh,14px)}
+.reveal>h2{font-size:clamp(30px,6vh,50px)}
+.reveal .card{padding:clamp(14px,2.4vh,24px) 48px}
+.reveal .card .av{width:clamp(60px,10.5vh,110px)}
+.reveal .name{font-size:clamp(46px,10vh,96px)}
+.reveal .mini span{width:clamp(38px,6vh,54px);font-size:clamp(22px,3.8vh,34px)}
+.reveal .why{font-size:clamp(16px,2.6vh,20px);max-width:56ch;margin-inline:auto}
+.reveal .say{font-size:clamp(18px,3vh,22px)}
 </style>
 </head>
 <body>
@@ -2759,7 +2804,7 @@ var GAME = (function () {
       return !(rest.length === 1 && giftsLeft.length === 1 && giftsLeft[0] === rest[0]);
     });
     var pref = cand.filter(function (t) { return !ps[t].played; });
-    return { left: left, ok: pref.length ? pref : cand };
+    return { left: left, ok: pref.length ? pref : cand, cand: cand };
   }
 
   function choose(st, num, rnd) {
@@ -2772,6 +2817,8 @@ var GAME = (function () {
     if (target === null) fail("Món quà số này đã được mở rồi. Hãy chọn số khác.");
     snapshot(st);
     var others = ok.filter(function (j) { return j !== target; });
+    // After stand-ins a few gifts may be held back; the elf may then take any allowed gift, so it still visits.
+    if (!others.length) others = a.cand.filter(function (j) { return j !== target; });
     g.from = null;
     if (g.elf.indexOf(g.turn) >= 0 && others.length) {
       // The naughty elf swaps the pick for another available gift and shows both numbers.
@@ -3203,21 +3250,79 @@ function qrSvg(text) {
 }
 var signupUrl = () => new URL("./", location.href).href;
 
-/* The waiting room: who has confirmed (ornament tags), who has not (dashed tags), the QR code and the start button. */
+/* ----- the lobby: "Trụ sở Đặc vụ Santa" (agent Santa's HQ) ----- */
+function agentSanta(w) {
+  return `<svg width="${w}" height="${Math.round(w * 1.2)}" viewBox="0 0 200 240" role="img" aria-label="Đặc vụ Santa đeo kính đen cầm hồ sơ" class="santa">
+<path d="M34 238 Q30 150 100 140 Q170 150 166 238 Z" fill="#a81c2b"/><path d="M100 142 L84 238 M100 142 L116 238" stroke="#7d101d" stroke-width="3"/>
+<rect x="36" y="196" width="128" height="16" fill="#34110f"/><rect x="88" y="192" width="24" height="24" rx="4" fill="none" stroke="#ffc94a" stroke-width="5"/>
+<path d="M60 118 Q100 210 140 118 Q132 150 100 152 Q68 150 60 118 Z" fill="#fffaf2"/><circle cx="100" cy="92" r="40" fill="#ffc79b"/>
+<path d="M54 98 Q62 150 100 164 Q138 150 146 98 Q140 120 122 118 Q100 136 78 118 Q60 120 54 98 Z" fill="#fffaf2"/>
+<path d="M78 112 Q90 104 100 112 Q110 104 122 112 Q112 122 100 116 Q88 122 78 112 Z" fill="#f4ece4"/><path d="M92 124 Q100 130 108 124" stroke="#34110f" stroke-width="3" fill="none" stroke-linecap="round"/>
+<g class="shades"><rect x="66" y="80" width="30" height="18" rx="7" fill="#34110f"/><rect x="104" y="80" width="30" height="18" rx="7" fill="#34110f"/><path d="M96 86 h8" stroke="#34110f" stroke-width="3"/><path d="M72 85 l8 -3 M110 85 l8 -3" stroke="#fffaf2" stroke-width="2.5" stroke-linecap="round"/></g>
+<path d="M58 70 Q70 18 130 26 Q172 34 176 76 L160 70 Q150 44 120 46 Z" fill="#a81c2b"/><circle cx="174" cy="80" r="11" fill="#fffaf2"/><rect x="54" y="60" width="92" height="18" rx="9" fill="#fffaf2"/>
+<path d="M142 96 q10 4 6 16 q-4 12 6 20 q8 6 4 18" fill="none" stroke="#34110f" stroke-width="2.5" stroke-linecap="round"/><circle cx="141" cy="94" r="4" fill="#34110f"/>
+<g transform="rotate(12 169 179)"><rect x="146" y="150" width="46" height="58" rx="6" fill="#fffaf2"/><path d="M156 170 h26 M156 180 h22 M156 190 h18" stroke="#a81c2b" stroke-width="3"/></g></svg>`;
+}
+function xmasTree(w) {
+  var orns = [[150, 105, "#ffc94a"], [110, 135, "#ff9eb5"], [190, 140, "#7cc6e8"], [95, 215, "#ffc94a"], [150, 200, "#fffaf2"], [205, 225, "#ff9eb5"], [70, 310, "#7cc6e8"], [125, 290, "#ffa765"], [180, 305, "#ffc94a"], [235, 325, "#b9a5ee"], [150, 345, "#ff9eb5"]];
+  var bulbs = [[130, 80], [170, 92], [120, 170], [180, 180], [80, 250], [230, 262], [100, 330], [205, 350], [50, 352], [255, 360]];
+  return `<svg width="${w}" height="${Math.round(w * 1.4)}" viewBox="0 0 300 420" aria-hidden="true" class="tree">
+<rect x="132" y="368" width="36" height="44" rx="4" fill="#7a4a2a"/>
+<path d="M150 150 L18 372 Q150 392 282 372 Z" fill="#0b3a2f"/><path d="M150 80 L44 262 Q150 280 256 262 Z" fill="#16604f"/><path d="M150 22 L68 158 Q150 172 232 158 Z" fill="#1f7a63"/>
+<path d="M92 128 Q150 150 212 122 M66 230 Q150 262 238 222 M40 335 Q150 372 262 330" fill="none" stroke="#ffc94a" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/>
+${orns.map(o => `<circle cx="${o[0]}" cy="${o[1]}" r="10" fill="${o[2]}"/><circle cx="${o[0] - 3}" cy="${o[1] - 3}" r="2.6" fill="#fff9"/>`).join("")}
+${bulbs.map((q, i) => `<circle class="bulb" style="animation-delay:${(i % 4) * .5}s" cx="${q[0]}" cy="${q[1]}" r="4" fill="#fffaf2"/>`).join("")}
+<path d="M150 0 l8 17 18 2 -13 13 4 18 -17 -9 -17 9 4 -18 -13 -13 18 -2z" fill="#ffc94a" stroke="#d9a441" stroke-width="2" stroke-linejoin="round"/></svg>`;
+}
+var HAT = `<svg class="hat" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20c0-9 6-15 15-15l-2 6 4 2c-2 5-7 7-17 7z" fill="#a81c2b"/><path d="M2 19.5h14" stroke="#fffaf2" stroke-width="3" stroke-linecap="round"/><circle cx="19" cy="6" r="3" fill="#fffaf2" stroke="#d9a441"/></svg>`;
+
+/* On a projector nobody scrolls: a long list of badges glides down and back by itself.
+   It pauses at both ends, stops while the mouse is over it, and stays still under reduced motion. */
+var glide = { raf: 0, el: null, dir: 1, wait: 0, last: 0, pos: 0 };
+function startGlide() {
+  cancelAnimationFrame(glide.raf);
+  var el = document.querySelector(".lobby.hq .badges");
+  if (!el || REDUCE) return;
+  glide.el = el; glide.pos = el.scrollTop; glide.last = 0;
+  var hover = false;
+  el.addEventListener("pointerenter", function () { hover = true; });
+  el.addEventListener("pointerleave", function () { hover = false; glide.pos = el.scrollTop; });
+  (function step(t) {
+    if (!document.body.contains(el)) return;
+    var dt = glide.last ? Math.min(t - glide.last, 100) : 0; glide.last = t;
+    var max = el.scrollHeight - el.clientHeight;
+    if (max > 4 && !hover) {
+      if (glide.wait > 0) glide.wait -= dt;
+      else {
+        glide.pos += glide.dir * dt * 0.018;   // about 18 px a second
+        if (glide.pos >= max) { glide.pos = max; glide.dir = -1; glide.wait = 3500; }
+        if (glide.pos <= 0) { glide.pos = 0; glide.dir = 1; glide.wait = 3500; }
+        el.scrollTop = glide.pos;
+      }
+    }
+    glide.raf = requestAnimationFrame(step);
+  })(performance.now());
+}
+
+/* The waiting room: confirmed agents as ID badges, who has not confirmed yet, the QR code and the start button. */
 function setup() {
   var ps = V.players, waiting = V.waiting || [], now = Date.now();
-  var tags = ps.length ? ps.map((p, i) => `<button class="tag${fresh[p.id] && now - fresh[p.id] < 8000 ? " new" : ""}" data-a="rm" data-v="${esc(p.id)}" data-n="${esc(p.name)}" title="Đưa về danh sách chưa xác nhận">${ornament(ORN[i % ORN.length])}<span>${esc(p.name)}</span></button>`).join("")
-    : `<div class="lobby-empty"><p>Chưa có ai xác nhận.</p><p>Quét mã QR bên phải để là người đầu tiên!</p></div>`;
-  return `<div class="lobby">${lights()}<div class="snow" aria-hidden="true">${SNOW}</div>
+  var badges = ps.length ? ps.map((p, i) => `<button class="badge${fresh[p.id] && now - fresh[p.id] < 8000 ? " new" : ""}" data-a="rm" data-v="${esc(p.id)}" data-n="${esc(p.name)}" title="Đưa về danh sách chưa xác nhận"><span class="bh"><span>Điệp viên</span><span>${String(i + 1).padStart(2, "0")}</span></span><span class="bn">${HAT}<span>${esc(p.name)}</span></span></button>`).join("")
+    : `<div class="lobby-empty"><p>Chưa có điệp viên nào điểm danh.</p><p>Quét mã mật lệnh bên phải để là người đầu tiên!</p></div>`;
+  return `<div class="lobby hq"><div class="snow" aria-hidden="true">${SNOW}</div>
+  <section class="hero">
+    <div class="hero-santa">${agentSanta(164)}</div>
+    <div class="hero-text"><h1>Đặc vụ Santa đang điểm danh!</h1><p>Quét mã, xác nhận, nhận mật danh. 12:30 nhiệm vụ bắt đầu.</p></div>
+    <div class="hero-tree">${xmasTree(96)}</div>
+    <p class="hero-count"><b>${ps.length}</b>${V.listTotal ? `<small>/${V.listTotal}</small>` : ""}<span>điệp viên đã có mặt</span></p>
+  </section>
   <section class="lobby-main">
-    <header class="lobby-head"><div><h1>Operation Secret Santa</h1><p class="sub">Bí mật ở Xưởng May Giáng Sinh</p></div>
-    <p class="tally"><b>${ps.length}</b><span>điệp viên<br>đã xác nhận${V.listTotal ? `<small>Danh sách: ${V.listTotal} người</small>` : ""}</span></p></header>
-    <div class="tags" role="group" aria-label="Đã xác nhận tham gia">${tags}</div>
-    ${waiting.length ? `<div class="waitrow"><p class="wl">Chưa xác nhận (${waiting.length})</p><div class="wtags">${waiting.map(n => `<span>${esc(n)}</span>`).join("")}</div></div>` : V.listTotal ? `<p class="allin">${I("check")}Mọi người trong danh sách đã xác nhận!</p>` : ""}
+    <div class="badges" role="group" aria-label="Điệp viên đã xác nhận">${badges}</div>
+    ${waiting.length ? `<div class="waitrow"><span class="wl">Chưa xác nhận (${waiting.length})</span>${waiting.map(n => `<span class="wt">${esc(n)}</span>`).join("")}</div>` : V.listTotal ? `<p class="allin">${I("check")}Mọi người trong danh sách đã điểm danh!</p>` : ""}
   </section>
   <aside class="lobby-side">
-    <figure class="qrcard"><div class="code">${qrSvg(signupUrl())}</div><figcaption>Quét để xác nhận tham gia</figcaption></figure>
-    <button class="go big" data-a="start" data-primary ${ps.length < 2 ? "disabled" : ""}>${I("gift")}Bắt đầu trò chơi</button>
+    <figure class="qrcard"><p class="qrlabel">Mật lệnh</p><div class="code">${qrSvg(signupUrl())}</div><figcaption>Quét để xác nhận tham gia</figcaption><span class="stamp">Tuyệt mật</span></figure>
+    <button class="go big" data-a="start" data-primary ${ps.length < 2 ? "disabled" : ""}>${I("gift")}Bắt đầu nhiệm vụ</button>
     <button class="btn" data-a="add">${I("plus")}Thêm người</button>
   </aside></div>`;
 }
@@ -3318,6 +3423,13 @@ function render() {
   $("#app").innerHTML = pre ? (pre.mode === "guide" ? guide() : firstPick()) : { setup, pick, clue, reveal, end }[V.phase]();
   if (pre && pre.mode === "guide" && GUIDE[pre.step].run) GUIDE[pre.step].run();
   if (V.phase === "pick") fitBoard();
+  if (V.phase === "setup" && !pre) {
+    var keep = glide.pos, nb = document.querySelector(".lobby.hq .badge.new");
+    startGlide();
+    var bl = document.querySelector(".lobby.hq .badges");
+    if (bl) { bl.scrollTop = keep; glide.pos = bl.scrollTop; }
+    if (nb && bl) { glide.pos = Math.max(0, Math.min(nb.offsetTop - bl.offsetTop - 8, bl.scrollHeight - bl.clientHeight)); bl.scrollTop = glide.pos; glide.wait = 5000; }
+  }
   var key = V.phase + ":" + (V.turn || "") + ":" + (V.given || 0) + ":" + (pre ? pre.mode + (pre.step || 0) : "");
   if (key !== lastKey) {
     lastKey = key;

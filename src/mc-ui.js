@@ -189,21 +189,79 @@ function qrSvg(text) {
 }
 var signupUrl = () => new URL("./", location.href).href;
 
-/* The waiting room: who has confirmed (ornament tags), who has not (dashed tags), the QR code and the start button. */
+/* ----- the lobby: "Trụ sở Đặc vụ Santa" (agent Santa's HQ) ----- */
+function agentSanta(w) {
+  return `<svg width="${w}" height="${Math.round(w * 1.2)}" viewBox="0 0 200 240" role="img" aria-label="Đặc vụ Santa đeo kính đen cầm hồ sơ" class="santa">
+<path d="M34 238 Q30 150 100 140 Q170 150 166 238 Z" fill="#a81c2b"/><path d="M100 142 L84 238 M100 142 L116 238" stroke="#7d101d" stroke-width="3"/>
+<rect x="36" y="196" width="128" height="16" fill="#34110f"/><rect x="88" y="192" width="24" height="24" rx="4" fill="none" stroke="#ffc94a" stroke-width="5"/>
+<path d="M60 118 Q100 210 140 118 Q132 150 100 152 Q68 150 60 118 Z" fill="#fffaf2"/><circle cx="100" cy="92" r="40" fill="#ffc79b"/>
+<path d="M54 98 Q62 150 100 164 Q138 150 146 98 Q140 120 122 118 Q100 136 78 118 Q60 120 54 98 Z" fill="#fffaf2"/>
+<path d="M78 112 Q90 104 100 112 Q110 104 122 112 Q112 122 100 116 Q88 122 78 112 Z" fill="#f4ece4"/><path d="M92 124 Q100 130 108 124" stroke="#34110f" stroke-width="3" fill="none" stroke-linecap="round"/>
+<g class="shades"><rect x="66" y="80" width="30" height="18" rx="7" fill="#34110f"/><rect x="104" y="80" width="30" height="18" rx="7" fill="#34110f"/><path d="M96 86 h8" stroke="#34110f" stroke-width="3"/><path d="M72 85 l8 -3 M110 85 l8 -3" stroke="#fffaf2" stroke-width="2.5" stroke-linecap="round"/></g>
+<path d="M58 70 Q70 18 130 26 Q172 34 176 76 L160 70 Q150 44 120 46 Z" fill="#a81c2b"/><circle cx="174" cy="80" r="11" fill="#fffaf2"/><rect x="54" y="60" width="92" height="18" rx="9" fill="#fffaf2"/>
+<path d="M142 96 q10 4 6 16 q-4 12 6 20 q8 6 4 18" fill="none" stroke="#34110f" stroke-width="2.5" stroke-linecap="round"/><circle cx="141" cy="94" r="4" fill="#34110f"/>
+<g transform="rotate(12 169 179)"><rect x="146" y="150" width="46" height="58" rx="6" fill="#fffaf2"/><path d="M156 170 h26 M156 180 h22 M156 190 h18" stroke="#a81c2b" stroke-width="3"/></g></svg>`;
+}
+function xmasTree(w) {
+  var orns = [[150, 105, "#ffc94a"], [110, 135, "#ff9eb5"], [190, 140, "#7cc6e8"], [95, 215, "#ffc94a"], [150, 200, "#fffaf2"], [205, 225, "#ff9eb5"], [70, 310, "#7cc6e8"], [125, 290, "#ffa765"], [180, 305, "#ffc94a"], [235, 325, "#b9a5ee"], [150, 345, "#ff9eb5"]];
+  var bulbs = [[130, 80], [170, 92], [120, 170], [180, 180], [80, 250], [230, 262], [100, 330], [205, 350], [50, 352], [255, 360]];
+  return `<svg width="${w}" height="${Math.round(w * 1.4)}" viewBox="0 0 300 420" aria-hidden="true" class="tree">
+<rect x="132" y="368" width="36" height="44" rx="4" fill="#7a4a2a"/>
+<path d="M150 150 L18 372 Q150 392 282 372 Z" fill="#0b3a2f"/><path d="M150 80 L44 262 Q150 280 256 262 Z" fill="#16604f"/><path d="M150 22 L68 158 Q150 172 232 158 Z" fill="#1f7a63"/>
+<path d="M92 128 Q150 150 212 122 M66 230 Q150 262 238 222 M40 335 Q150 372 262 330" fill="none" stroke="#ffc94a" stroke-width="3" stroke-dasharray="2 7" stroke-linecap="round"/>
+${orns.map(o => `<circle cx="${o[0]}" cy="${o[1]}" r="10" fill="${o[2]}"/><circle cx="${o[0] - 3}" cy="${o[1] - 3}" r="2.6" fill="#fff9"/>`).join("")}
+${bulbs.map((q, i) => `<circle class="bulb" style="animation-delay:${(i % 4) * .5}s" cx="${q[0]}" cy="${q[1]}" r="4" fill="#fffaf2"/>`).join("")}
+<path d="M150 0 l8 17 18 2 -13 13 4 18 -17 -9 -17 9 4 -18 -13 -13 18 -2z" fill="#ffc94a" stroke="#d9a441" stroke-width="2" stroke-linejoin="round"/></svg>`;
+}
+var HAT = `<svg class="hat" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20c0-9 6-15 15-15l-2 6 4 2c-2 5-7 7-17 7z" fill="#a81c2b"/><path d="M2 19.5h14" stroke="#fffaf2" stroke-width="3" stroke-linecap="round"/><circle cx="19" cy="6" r="3" fill="#fffaf2" stroke="#d9a441"/></svg>`;
+
+/* On a projector nobody scrolls: a long list of badges glides down and back by itself.
+   It pauses at both ends, stops while the mouse is over it, and stays still under reduced motion. */
+var glide = { raf: 0, el: null, dir: 1, wait: 0, last: 0, pos: 0 };
+function startGlide() {
+  cancelAnimationFrame(glide.raf);
+  var el = document.querySelector(".lobby.hq .badges");
+  if (!el || REDUCE) return;
+  glide.el = el; glide.pos = el.scrollTop; glide.last = 0;
+  var hover = false;
+  el.addEventListener("pointerenter", function () { hover = true; });
+  el.addEventListener("pointerleave", function () { hover = false; glide.pos = el.scrollTop; });
+  (function step(t) {
+    if (!document.body.contains(el)) return;
+    var dt = glide.last ? Math.min(t - glide.last, 100) : 0; glide.last = t;
+    var max = el.scrollHeight - el.clientHeight;
+    if (max > 4 && !hover) {
+      if (glide.wait > 0) glide.wait -= dt;
+      else {
+        glide.pos += glide.dir * dt * 0.018;   // about 18 px a second
+        if (glide.pos >= max) { glide.pos = max; glide.dir = -1; glide.wait = 3500; }
+        if (glide.pos <= 0) { glide.pos = 0; glide.dir = 1; glide.wait = 3500; }
+        el.scrollTop = glide.pos;
+      }
+    }
+    glide.raf = requestAnimationFrame(step);
+  })(performance.now());
+}
+
+/* The waiting room: confirmed agents as ID badges, who has not confirmed yet, the QR code and the start button. */
 function setup() {
   var ps = V.players, waiting = V.waiting || [], now = Date.now();
-  var tags = ps.length ? ps.map((p, i) => `<button class="tag${fresh[p.id] && now - fresh[p.id] < 8000 ? " new" : ""}" data-a="rm" data-v="${esc(p.id)}" data-n="${esc(p.name)}" title="Đưa về danh sách chưa xác nhận">${ornament(ORN[i % ORN.length])}<span>${esc(p.name)}</span></button>`).join("")
-    : `<div class="lobby-empty"><p>Chưa có ai xác nhận.</p><p>Quét mã QR bên phải để là người đầu tiên!</p></div>`;
-  return `<div class="lobby">${lights()}<div class="snow" aria-hidden="true">${SNOW}</div>
+  var badges = ps.length ? ps.map((p, i) => `<button class="badge${fresh[p.id] && now - fresh[p.id] < 8000 ? " new" : ""}" data-a="rm" data-v="${esc(p.id)}" data-n="${esc(p.name)}" title="Đưa về danh sách chưa xác nhận"><span class="bh"><span>Điệp viên</span><span>${String(i + 1).padStart(2, "0")}</span></span><span class="bn">${HAT}<span>${esc(p.name)}</span></span></button>`).join("")
+    : `<div class="lobby-empty"><p>Chưa có điệp viên nào điểm danh.</p><p>Quét mã mật lệnh bên phải để là người đầu tiên!</p></div>`;
+  return `<div class="lobby hq"><div class="snow" aria-hidden="true">${SNOW}</div>
+  <section class="hero">
+    <div class="hero-santa">${agentSanta(164)}</div>
+    <div class="hero-text"><h1>Đặc vụ Santa đang điểm danh!</h1><p>Quét mã, xác nhận, nhận mật danh. 12:30 nhiệm vụ bắt đầu.</p></div>
+    <div class="hero-tree">${xmasTree(96)}</div>
+    <p class="hero-count"><b>${ps.length}</b>${V.listTotal ? `<small>/${V.listTotal}</small>` : ""}<span>điệp viên đã có mặt</span></p>
+  </section>
   <section class="lobby-main">
-    <header class="lobby-head"><div><h1>Operation Secret Santa</h1><p class="sub">Bí mật ở Xưởng May Giáng Sinh</p></div>
-    <p class="tally"><b>${ps.length}</b><span>điệp viên<br>đã xác nhận${V.listTotal ? `<small>Danh sách: ${V.listTotal} người</small>` : ""}</span></p></header>
-    <div class="tags" role="group" aria-label="Đã xác nhận tham gia">${tags}</div>
-    ${waiting.length ? `<div class="waitrow"><p class="wl">Chưa xác nhận (${waiting.length})</p><div class="wtags">${waiting.map(n => `<span>${esc(n)}</span>`).join("")}</div></div>` : V.listTotal ? `<p class="allin">${I("check")}Mọi người trong danh sách đã xác nhận!</p>` : ""}
+    <div class="badges" role="group" aria-label="Điệp viên đã xác nhận">${badges}</div>
+    ${waiting.length ? `<div class="waitrow"><span class="wl">Chưa xác nhận (${waiting.length})</span>${waiting.map(n => `<span class="wt">${esc(n)}</span>`).join("")}</div>` : V.listTotal ? `<p class="allin">${I("check")}Mọi người trong danh sách đã điểm danh!</p>` : ""}
   </section>
   <aside class="lobby-side">
-    <figure class="qrcard"><div class="code">${qrSvg(signupUrl())}</div><figcaption>Quét để xác nhận tham gia</figcaption></figure>
-    <button class="go big" data-a="start" data-primary ${ps.length < 2 ? "disabled" : ""}>${I("gift")}Bắt đầu trò chơi</button>
+    <figure class="qrcard"><p class="qrlabel">Mật lệnh</p><div class="code">${qrSvg(signupUrl())}</div><figcaption>Quét để xác nhận tham gia</figcaption><span class="stamp">Tuyệt mật</span></figure>
+    <button class="go big" data-a="start" data-primary ${ps.length < 2 ? "disabled" : ""}>${I("gift")}Bắt đầu nhiệm vụ</button>
     <button class="btn" data-a="add">${I("plus")}Thêm người</button>
   </aside></div>`;
 }
@@ -304,6 +362,13 @@ function render() {
   $("#app").innerHTML = pre ? (pre.mode === "guide" ? guide() : firstPick()) : { setup, pick, clue, reveal, end }[V.phase]();
   if (pre && pre.mode === "guide" && GUIDE[pre.step].run) GUIDE[pre.step].run();
   if (V.phase === "pick") fitBoard();
+  if (V.phase === "setup" && !pre) {
+    var keep = glide.pos, nb = document.querySelector(".lobby.hq .badge.new");
+    startGlide();
+    var bl = document.querySelector(".lobby.hq .badges");
+    if (bl) { bl.scrollTop = keep; glide.pos = bl.scrollTop; }
+    if (nb && bl) { glide.pos = Math.max(0, Math.min(nb.offsetTop - bl.offsetTop - 8, bl.scrollHeight - bl.clientHeight)); bl.scrollTop = glide.pos; glide.wait = 5000; }
+  }
   var key = V.phase + ":" + (V.turn || "") + ":" + (V.given || 0) + ":" + (pre ? pre.mode + (pre.step || 0) : "");
   if (key !== lastKey) {
     lastKey = key;

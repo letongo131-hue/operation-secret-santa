@@ -202,3 +202,21 @@ test("switching is refused outside the pick step and for someone who already pla
   const done = g.log[0].p;
   assert.throws(() => GAME.switchPlayer(st, done), /đã nhận quà/);
 });
+
+test("stand-ins: the elf still visits exactly 5 times in a 46-person game", () => {
+  const r = rng(21);
+  for (let k = 0; k < 1000; k++) {
+    const st = { game: null, undo: [] };
+    const g = GAME.start(st, players(46), r);
+    let elves = 0;
+    while (g.phase !== "end") {
+      const v = GAME.view(st);
+      if (v.others.length && r() < 0.15) GAME.switchPlayer(st, v.others[Math.floor(r() * v.others.length)].i);
+      GAME.choose(st, null, r);
+      if (g.from !== null) elves++;
+      assert.notStrictEqual(g.t, g.cur);
+      GAME.answer(st, true); GAME.next(st, r);
+    }
+    assert.strictEqual(elves, 5);
+  }
+});

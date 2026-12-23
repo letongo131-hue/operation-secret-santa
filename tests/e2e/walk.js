@@ -79,14 +79,14 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); };
   await p.fill("#pw", "sai"); await p.click(".gate .go"); await p.waitForSelector("text=Sai mật khẩu");
   await p.fill("#pw", "thu"); await p.click(".gate .go"); await p.waitForSelector("[data-a=start]");
   await p.waitForTimeout(800); await p.screenshot({ path: `${OUT}/m1-lobby.png` }); await fits("lobby");
-  check(!/Điệp viên/.test(await p.textContent("main")), "lobby shows no codenames");
+  check(!/Điệp viên (Cúc Áo|Cuộn Chỉ|Găng Tay|Mũ Len|Cuộn Len|Thước Dây|Chiếc Nơ|Chiếc Vớ)/.test(await p.textContent("main")), "lobby shows no codenames");
   // the last person on the list confirms on a phone: the lobby must update at once, without polling
-  const before = await p.$$eval(".tag", x => x.length);
+  const before = await p.$$eval(".badge", x => x.length);
   const ph = await phone.newPage(); watch(ph);
   await ph.goto(BASE); await ph.fill("#nm", tsv[tsv.length - 1][1]); await ph.click("button[type=submit]");
   await ph.waitForSelector("[data-a=keep]"); await ph.click("[data-a=keep]"); await ph.click("[data-a=send]"); await ph.waitForSelector(".result");
   const t0 = Date.now();
-  await p.waitForFunction(n => document.querySelectorAll(".tag").length > n, before, { timeout: 8000 }).catch(() => check(false, "lobby did not update within 8 s"));
+  await p.waitForFunction(n => document.querySelectorAll(".badge").length > n, before, { timeout: 8000 }).catch(() => check(false, "lobby did not update within 8 s"));
   check(Date.now() - t0 < 8000, "lobby updated in " + (Date.now() - t0) + " ms");
   check(await p.isVisible("#greet"), "arrival greeting shown");
   await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/m2-arrival.png` });
@@ -95,15 +95,15 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); };
   await p.click("[data-a=add]"); await p.fill("#an", "Khách Đến Muộn"); for (const x of ["🎅", "🎄", "⛄"]) await p.click(`#dlg .pick [data-v='${x}']`);
   await p.click("#addf button[type=submit]"); await p.waitForSelector("[data-a=peek]"); await p.click("[data-a=peek]"); await p.screenshot({ path: `${OUT}/m4-added.png` }); await p.click("#dlg [data-a=close]");
   // send someone back to "not yet confirmed", then they rejoin
-  const gone = await p.$eval(".tag", x => x.dataset.n);
-  await p.click(".tag"); await p.waitForSelector("[data-a=rmok]"); await p.screenshot({ path: `${OUT}/m5-remove.png` });
+  const gone = await p.$eval(".badge", x => x.dataset.n);
+  await p.click(".badge"); await p.waitForSelector("[data-a=rmok]"); await p.screenshot({ path: `${OUT}/m5-remove.png` });
   await p.click("[data-a=rmok]"); await p.waitForSelector("#dlg", { state: "detached", timeout: 30000 });
-  check(!(await p.$$eval(".tag", x => x.map(t => t.dataset.n))).includes(gone), "removed from the confirmed tags");
-  check((await p.$$eval(".wtags span", x => x.map(t => t.textContent))).includes(gone), "back in the not-yet-confirmed list");
+  check(!(await p.$$eval(".badge", x => x.map(t => t.dataset.n))).includes(gone), "removed from the confirmed tags");
+  check((await p.$$eval(".wt", x => x.map(t => t.textContent))).includes(gone), "back in the not-yet-confirmed list");
   const row = tsv.find(r => r[1] === gone);
   await fetch(BASE + "rest/v1/rpc/confirm_guest", { method: "POST", headers: { "Content-Type": "application/json", apikey: "local-test-key" }, body: JSON.stringify({ p_key: KEY(gone), p_name: gone, p_emoji: row[2].match(/\p{RI}\p{RI}|\p{Extended_Pictographic}(\p{EMod}|\u{FE0F})?(\u{200D}\p{Extended_Pictographic}(\p{EMod}|\u{FE0F})?)*/gu) }) });
   await fetch(BASE + "realtime/v1/api/broadcast", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: [{ topic: "oss-lobby", event: "confirmed", payload: {} }] }) });
-  await p.waitForFunction(n => [...document.querySelectorAll(".tag")].some(t => t.dataset.n === n), gone, { timeout: 8000 }).catch(() => check(false, "rejoined person did not come back"));
+  await p.waitForFunction(n => [...document.querySelectorAll(".badge")].some(t => t.dataset.n === n), gone, { timeout: 8000 }).catch(() => check(false, "rejoined person did not come back"));
   // the walkthrough, then the MC chooses who opens
   await p.click("[data-a=start]"); await p.waitForSelector(".guide-wrap");
   for (let k = 0; k < 7; k++) {
@@ -149,6 +149,7 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); };
       }
     }
     if (await p.$("[data-a=win]")) { await p.click(n % 3 ? "[data-a=lose]" : "[data-a=win]"); await p.waitForSelector(".reveal"); }
+    if (await p.$(".reveal")) { await p.waitForTimeout(650); await fits("reveal turn " + n); }
     if (!shot.rev && await p.$(".reveal .why")) { await p.screenshot({ path: `${OUT}/m10-reveal.png` }); await fits("reveal"); shot.rev = 1; }
     if (n === 6 && !shot.reload) { shot.reload = 1; await p.waitForFunction(() => !window.ossSaving(), null, { timeout: 120000 }); await p.reload(); await p.waitForSelector(".reveal"); }
     const t0 = Date.now(); await p.click("[data-a=next]"); await p.waitForSelector(".board, .end"); slow.push(Date.now() - t0);

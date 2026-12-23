@@ -217,7 +217,7 @@ var GAME = (function () {
       return !(rest.length === 1 && giftsLeft.length === 1 && giftsLeft[0] === rest[0]);
     });
     var pref = cand.filter(function (t) { return !ps[t].played; });
-    return { left: left, ok: pref.length ? pref : cand };
+    return { left: left, ok: pref.length ? pref : cand, cand: cand };
   }
 
   function choose(st, num, rnd) {
@@ -230,6 +230,8 @@ var GAME = (function () {
     if (target === null) fail("Món quà số này đã được mở rồi. Hãy chọn số khác.");
     snapshot(st);
     var others = ok.filter(function (j) { return j !== target; });
+    // After stand-ins a few gifts may be held back; the elf may then take any allowed gift, so it still visits.
+    if (!others.length) others = a.cand.filter(function (j) { return j !== target; });
     g.from = null;
     if (g.elf.indexOf(g.turn) >= 0 && others.length) {
       // The naughty elf swaps the pick for another available gift and shows both numbers.

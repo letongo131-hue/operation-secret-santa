@@ -51,7 +51,7 @@ To change the list later, edit `data/danh-sach.tsv`, run `node tools/list-to-sql
 
 ## At 12:30 (MC)
 
-- Open `…/mc.html` on the projector laptop and press F11. The lobby shows the sign-up QR code, everyone who has confirmed (as Christmas ornament tags) and who on the list has not. It updates the moment someone confirms, with a "Chào mừng … đã gia nhập!" greeting.
+- Open `…/mc.html` on the projector laptop and press F11. The lobby, "Trụ sở Đặc vụ Santa", shows Agent Santa, the count, the sign-up QR code ("Mật lệnh"), everyone who has confirmed (as agent ID badges, gliding slowly when there are more than fit) and who on the list has not. It updates the moment someone confirms, with a "Chào mừng … đã gia nhập!" greeting.
 - Someone absent or confirmed by mistake: click their name and confirm. They go back to "Chưa xác nhận" and can scan again to rejoin.
 - Press **Bắt đầu trò chơi**. A 6-step walkthrough plays one example turn with "Hiếu Thứ Hai" so you can explain the rules to the room (→ and ← keys also work). Then choose who opens: **Quay ngẫu nhiên**, or click a name.
 - Each turn: the player picks a button (or **Chọn ngẫu nhiên**) → **Mở 3 emoji và đếm 10 giây** → at 5 seconds left the department hint appears by itself → **Đoán đúng** or **Chưa đúng** → the reveal shows the Santa and decodes the emoji riddle → the Santa hands over the gift → next.
