@@ -257,7 +257,7 @@ function setup() {
   </section>
   <section class="lobby-main">
     <div class="badges" role="group" aria-label="Điệp viên đã xác nhận">${badges}</div>
-    ${waiting.length ? `<div class="waitrow"><span class="wl">Chưa xác nhận (${waiting.length})</span>${waiting.map(n => `<span class="wt">${esc(n)}</span>`).join("")}</div>` : V.listTotal ? `<p class="allin">${I("check")}Mọi người trong danh sách đã điểm danh!</p>` : ""}
+    ${waiting.length ? `<div class="waitrow${ps.length ? "" : " roomy"}"><span class="wl">Chưa xác nhận (${waiting.length})</span>${waiting.map(n => `<span class="wt">${esc(n)}</span>`).join("")}</div>` : V.listTotal ? `<p class="allin">${I("check")}Mọi người trong danh sách đã điểm danh!</p>` : ""}
   </section>
   <aside class="lobby-side">
     <figure class="qrcard"><p class="qrlabel">Mật lệnh</p><div class="code">${qrSvg(signupUrl())}</div><figcaption>Quét để xác nhận tham gia</figcaption><span class="stamp">Tuyệt mật</span></figure>
