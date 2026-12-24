@@ -66,6 +66,9 @@ input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .btn:active{background:var(--deeper)}
 .acts{display:grid;gap:12px;margin-top:20px}
 .err+.acts{margin-top:0}
+.choices{display:grid;gap:10px;margin-top:22px}
+.choice{min-height:60px;font-size:1.125rem;background:var(--white);color:var(--ink)}
+.choice:active{background:var(--gold)}
 .link{color:var(--white);text-decoration:underline;text-underline-offset:4px;padding:12px;margin-top:10px;font-size:.9375rem}
 /* cards */
 .card{background:var(--green);border-radius:16px;padding:24px 18px 22px;outline:2px dashed #fffaf266;outline-offset:-9px;margin:22px 0 0}
@@ -258,6 +261,8 @@ var GAME = (function () {
       .toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
   }
   function nameKey(t) { return plain(String(t || "").replace(/\([^)]*\)/g, " ")); }
+  /* The whole name with the nickname's words kept: tells apart people who share a name. */
+  function fullKey(t) { return plain(String(t || "").replace(/[()]/g, " ")); }
   function nameAlias(t) { var m = String(t || "").match(/\(([^)]+)\)/); return m ? plain(m[1]) : ""; }
 
   /* Only what the current screen needs. Never the number-to-person mapping,
@@ -301,7 +306,7 @@ var GAME = (function () {
 
   return {
     SHAPES: SHAPES, MOODS: MOODS, CODENAMES: CODENAMES, codename: codename, elfCount: elfCount, elfTurns: elfTurns,
-    nameKey: nameKey, nameAlias: nameAlias, start: start, choose: choose, switchPlayer: switchPlayer, answer: answer, next: next, undo: undo, reset: reset, view: view, shuffle: shuffle
+    nameKey: nameKey, nameAlias: nameAlias, fullKey: fullKey, start: start, choose: choose, switchPlayer: switchPlayer, answer: answer, next: next, undo: undo, reset: reset, view: view, shuffle: shuffle
   };
 })();
 if (typeof module !== "undefined") module.exports = GAME;
@@ -472,6 +477,13 @@ function GuestUI(backend, opts) {
     <p class="lead">Nếu bạn chắc chắn tên đúng, bạn vẫn có thể tham gia và tự chọn 3 emoji.</p>
     <div class="acts"><button class="go" data-a="again">${I("edit")} Nhập lại tên</button><button class="btn" data-a="newcomer">Tham gia với tên này</button></div>`;
   }
+  /* Several people share this name: the guest picks theirs. */
+  function screenChoose() {
+    return `${head("Bạn là ai?", "Có nhiều người tên này trong danh sách.")}
+    <div class="choices">${st.options.map(n => `<button class="btn choice" data-a="pickname" data-v="${esc(n)}">${esc(n)}</button>`).join("")}</div>
+    <p class="err" role="status" aria-live="polite">${esc(st.err)}</p>
+    <p class="c"><button class="link" data-a="again">Không có tên bạn? Nhập lại tên</button></p>`;
+  }
   function screenAlready() {
     return `${head("Bạn đã xác nhận rồi", "")}
     <section class="card"><p class="lead" style="margin:0">${esc(st.name)} đã xác nhận tham gia trước đó. Nếu bạn quên mật danh hoặc có nhầm lẫn, hãy hỏi MC.</p></section>
@@ -507,22 +519,26 @@ function GuestUI(backend, opts) {
   }
 
   function render() {
-    var s = { name: screenName, found: screenFound, notfound: screenNotFound, already: screenAlready, pick: screenPick, confirm: screenConfirm, done: screenDone }[st.step];
+    var s = { name: screenName, choose: screenChoose, found: screenFound, notfound: screenNotFound, already: screenAlready, pick: screenPick, confirm: screenConfirm, done: screenDone }[st.step];
     root.innerHTML = s();
     if (opts.onStep) opts.onStep(st.step, st);
   }
 
-  async function find() {
-    var n = root.querySelector("#nm");
-    st.name = n.value.trim().replace(/\s+/g, " ");
-    if (!st.name) { say("Bạn chưa nhập họ tên."); n.focus(); return; }
+  async function find(picked) {
+    if (picked) st.name = picked;
+    else {
+      var n = root.querySelector("#nm");
+      st.name = n.value.trim().replace(/\s+/g, " ");
+      if (!st.name) { say("Bạn chưa nhập họ tên."); n.focus(); return; }
+    }
     st.busy = true; render();
     try {
-      var r = await backend.find(st.name);
+      var r = await backend.find(st.name, !!picked);
       st.busy = false;
       if (r.kq === "co") { st.found = r; st.e = r.emoji.slice(); go(r.emoji.length ? "found" : "pick"); }
       else if (r.kq === "khong") { st.found = null; st.e = []; go("notfound"); }
       else if (r.kq === "da") { st.name = r.ten; go("already"); }
+      else if (r.kq === "chon") { st.options = r.options; go("choose"); }
       else { st.err = "Có nhiều người trùng tên này. Hãy gõ đầy đủ có dấu."; render(); }
     } catch (x) { st.busy = false; st.err = x.message || "Chưa kết nối được. Bạn thử lại nhé."; render(); }
   }
@@ -530,7 +546,7 @@ function GuestUI(backend, opts) {
     if (st.busy) return;
     st.busy = true; st.err = ""; render();
     try {
-      var r = await backend.confirm(st.found ? st.found.ten : st.name, st.e);
+      var r = await backend.confirm(st.found ? st.found.ten : st.name, st.e, !!st.found);
       st.busy = false; st.res = r;
       if (opts.storeKey) try { localStorage.setItem(opts.storeKey, JSON.stringify(r)); } catch (x) {}
       SFX.first();
@@ -544,7 +560,8 @@ function GuestUI(backend, opts) {
   }
 
   var ACT = {
-    keep() { go("confirm"); }, change() { go("pick"); }, review() { if (st.e.length === 3) go("confirm"); },
+    keep() { go("confirm"); },
+    pickname(v) { find(v); }, change() { go("pick"); }, review() { if (st.e.length === 3) go("confirm"); },
     usesug() { st.e = st.found.emoji.slice(); var y = scrollY; render(); scrollTo(0, y); },
     back() { go(st.found && st.found.emoji.join("") === st.e.join("") ? "found" : "pick"); },
     again() { st.found = null; st.e = []; go("name"); var n = root.querySelector("#nm"); if (n) n.focus(); },
@@ -564,7 +581,7 @@ function GuestUI(backend, opts) {
   return { state: st, render: render, reset: ACT.other };
 }
 GuestUI({
-  find: function (name) { return api("find_guest", { p_key: GAME.nameKey(name) || GAME.nameAlias(name), p_name: name }); },
-  confirm: function (name, emojis) { return api("confirm_guest", { p_key: GAME.nameKey(name) || GAME.nameAlias(name), p_name: name, p_emoji: emojis }).then(function (r) { lobbyPing("confirmed"); return r; }); }
+  find: function (name, exact) { return api("find_guest", { p_key: GAME.fullKey(name), p_base: GAME.nameKey(name) || GAME.fullKey(name), p_name: name, p_exact: !!exact }); },
+  confirm: function (name, emojis, exact) { return api("confirm_guest", { p_key: GAME.fullKey(name), p_base: GAME.nameKey(name) || GAME.fullKey(name), p_name: name, p_emoji: emojis, p_exact: !!exact }).then(function (r) { lobbyPing("confirmed"); return r; }); }
 }, { root: document.getElementById("app"), storeKey: "oss-xac-nhan" });
 </script></body></html>

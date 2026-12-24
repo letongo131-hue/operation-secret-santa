@@ -59,6 +59,9 @@ input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .btn:active{background:var(--deeper)}
 .acts{display:grid;gap:12px;margin-top:20px}
 .err+.acts{margin-top:0}
+.choices{display:grid;gap:10px;margin-top:22px}
+.choice{min-height:60px;font-size:1.125rem;background:var(--white);color:var(--ink)}
+.choice:active{background:var(--gold)}
 .link{color:var(--white);text-decoration:underline;text-underline-offset:4px;padding:12px;margin-top:10px;font-size:.9375rem}
 /* cards */
 .card{background:var(--green);border-radius:16px;padding:24px 18px 22px;outline:2px dashed #fffaf266;outline-offset:-9px;margin:22px 0 0}

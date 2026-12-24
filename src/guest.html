@@ -14,7 +14,7 @@
 /*@include shared.js*/
 /*@include guest-ui.js*/
 GuestUI({
-  find: function (name) { return api("find_guest", { p_key: GAME.nameKey(name) || GAME.nameAlias(name), p_name: name }); },
-  confirm: function (name, emojis) { return api("confirm_guest", { p_key: GAME.nameKey(name) || GAME.nameAlias(name), p_name: name, p_emoji: emojis }).then(function (r) { lobbyPing("confirmed"); return r; }); }
+  find: function (name, exact) { return api("find_guest", { p_key: GAME.fullKey(name), p_base: GAME.nameKey(name) || GAME.fullKey(name), p_name: name, p_exact: !!exact }); },
+  confirm: function (name, emojis, exact) { return api("confirm_guest", { p_key: GAME.fullKey(name), p_base: GAME.nameKey(name) || GAME.fullKey(name), p_name: name, p_emoji: emojis, p_exact: !!exact }).then(function (r) { lobbyPing("confirmed"); return r; }); }
 }, { root: document.getElementById("app"), storeKey: "oss-xac-nhan" });
 </script></body></html>

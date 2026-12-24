@@ -20,6 +20,8 @@ const LIST = TSV.trim().split("\n").slice(1).map(l => l.split("\t"));
 const EMRE = /\p{RI}\p{RI}|\p{Extended_Pictographic}(\p{EMod}|\u{FE0F})?(\u{200D}\p{Extended_Pictographic}(\p{EMod}|\u{FE0F})?)*/gu;
 const emo = s => s.match(EMRE);
 const key = n => GAME.nameKey(n) || GAME.nameAlias(n);
+/* How the pages send a name: the whole key, the key without the nickname, and whether it was picked from a list. */
+const who = (n, exact = true) => ({ p_key: GAME.fullKey(n), p_base: GAME.nameKey(n) || GAME.fullKey(n), p_exact: exact });
 
 let pool = null, skip = false;
 
@@ -65,7 +67,7 @@ t("the web role cannot touch the tables or the private helpers", async () => {
   await fresh();
   for (const tbl of ["suggestions", "registrations", "game", "settings"]) await fails(pool.query(`select * from ${tbl}`), /permission denied/);
   await fails(pool.query("insert into registrations (key, name, code, emoji) values ('x','x',1,'{a,b,c}')"), /permission denied/);
-  await fails(rpc("oss_register", { p_key: "x", p_name: "X", p_emoji: ["🎄", "🎅", "⛄"], p_note: "" }), /permission denied/);
+  await fails(rpc("oss_register", { p_key: "x", p_base: "x", p_exact: false, p_name: "X", p_emoji: ["🎄", "🎅", "⛄"], p_note: "" }), /permission denied/);
   await fails(rpc("oss_check_mc", { p_pass: "x" }), /permission denied/);
   await fails(rpc("oss_notify", { p_event: "x" }), /permission denied/);
 });
@@ -73,13 +75,23 @@ t("the web role cannot touch the tables or the private helpers", async () => {
 t("a guest finds only their own suggestion, by full name, without accents, or by nickname", async () => {
   await fresh();
   const [, name, e, why] = LIST[0];
-  let r = await rpc("find_guest", { p_key: key(name), p_name: name });
+  let r = await rpc("find_guest", { ...who(name), p_name: name });
   assert.deepStrictEqual(r, { kq: "co", ten: name, emoji: emo(e), why });
   const plain = name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toUpperCase();
-  assert.strictEqual((await rpc("find_guest", { p_key: key(plain), p_name: plain })).ten, name);
+  assert.strictEqual((await rpc("find_guest", { ...who(plain), p_name: plain })).ten, name);
   const nick = LIST.find(x => /\(/.test(x[1]));
-  if (nick) for (const typed of [nick[1], nick[1].replace(/\s*\(.*\)/, ""), nick[1].match(/\(([^)]+)\)/)[1]])
-    assert.strictEqual((await rpc("find_guest", { p_key: key(typed), p_name: typed })).ten, nick[1], typed);
+  if (nick) for (const typed of [nick[1], nick[1].match(/\(([^)]+)\)/)[1]])
+    assert.strictEqual((await rpc("find_guest", { ...who(typed, false), p_name: typed })).ten, nick[1], typed);
+  // two people who share a name: typing it asks which one; picking one finds that person
+  const twin = LIST.find(x => /\(/.test(x[1]) && LIST.some(o => o !== x && o[1] === x[1].replace(/\s*\(.*\)/, "")));
+  if (twin) {
+    const bare = twin[1].replace(/\s*\(.*\)/, "");
+    const r2 = await rpc("find_guest", { ...who(bare, false), p_name: bare });
+    assert.strictEqual(r2.kq, "chon"); assert.deepStrictEqual(r2.options.slice().sort(), [bare, twin[1]].sort());
+    assert.strictEqual((await rpc("find_guest", { ...who(bare), p_name: bare })).ten, bare);
+    assert.strictEqual((await rpc("find_guest", { ...who(twin[1]), p_name: twin[1] })).ten, twin[1]);
+    await fails(rpc("confirm_guest", { ...who(bare, false), p_name: bare, p_emoji: ["🎄", "🎅", "⛄"] }), /chọn đúng tên/);
+  }
   assert.strictEqual((await rpc("find_guest", { p_key: key("Người Không Có Thật"), p_name: "Người Không Có Thật" })).kq, "khong");
   await fails(rpc("find_guest", { p_key: "", p_name: "" }), /chưa nhập/);
 });
@@ -88,12 +100,12 @@ t("confirming: suggestion kept, changed, outsider, twice, bad emojis", async () 
   await fresh();
   const [, a, ea] = LIST[0], [, b] = LIST[1];
   const rep = LIST.find(x => new Set(emo(x[2])).size < 3);
-  if (rep) assert.strictEqual((await rpc("confirm_guest", { p_key: key(rep[1]), p_name: rep[1], p_emoji: emo(rep[2]) })).ten, rep[1], "a suggestion that repeats an emoji is accepted");
-  const r = await rpc("confirm_guest", { p_key: key(a), p_name: a, p_emoji: emo(ea) });
+  if (rep) assert.strictEqual((await rpc("confirm_guest", { ...who(rep[1]), p_name: rep[1], p_emoji: emo(rep[2]) })).ten, rep[1], "a suggestion that repeats an emoji is accepted");
+  const r = await rpc("confirm_guest", { ...who(a), p_name: a, p_emoji: emo(ea) });
   assert.ok(r.c >= 0 && r.c < 64 && r.ten === a);
-  assert.strictEqual((await rpc("find_guest", { p_key: key(a), p_name: a })).kq, "da");
-  await fails(rpc("confirm_guest", { p_key: key(a), p_name: a, p_emoji: emo(ea) }), /đã xác nhận/);
-  await rpc("confirm_guest", { p_key: key(b), p_name: b, p_emoji: ["🎄", "🎅", "⛄"] });
+  assert.strictEqual((await rpc("find_guest", { ...who(a), p_name: a })).kq, "da");
+  await fails(rpc("confirm_guest", { ...who(a), p_name: a, p_emoji: emo(ea) }), /đã xác nhận/);
+  await rpc("confirm_guest", { ...who(b), p_name: b, p_emoji: ["🎄", "🎅", "⛄"] });
   const o = await rpc("confirm_guest", { p_key: key("=Khách Ngoài"), p_name: "=Khách Ngoài", p_emoji: ["🎄", "🎅", "⛄"] });
   assert.strictEqual(o.ten, "Khách Ngoài", "formula prefix stripped");
   for (const bad of [["🎄", "🎅"], ["🎄", "a", "⛄"], ["🎄", "<b>", "⛄"], ["🎄", "=1", "⛄"]])
@@ -106,7 +118,7 @@ t("confirming: suggestion kept, changed, outsider, twice, bad emojis", async () 
 
 t("20 phones confirming at the same moment get 20 different codenames", async () => {
   await fresh();
-  const rs = await Promise.all(LIST.slice(0, 20).map(r => rpc("confirm_guest", { p_key: key(r[1]), p_name: r[1], p_emoji: emo(r[2]) })));
+  const rs = await Promise.all(LIST.slice(0, 20).map(r => rpc("confirm_guest", { ...who(r[1]), p_name: r[1], p_emoji: emo(r[2]) })));
   assert.strictEqual(new Set(rs.map(x => x.c)).size, 20);
 });
 
@@ -154,7 +166,7 @@ t("full event: confirmations, late guest, absence, a whole game, restart in the 
   await fresh();
   const skipped = LIST.filter((_, i) => i % 9 === 8);
   for (const [i, r] of LIST.entries()) if (i % 9 !== 8)
-    await rpc("confirm_guest", { p_key: key(r[1]), p_name: r[1], p_emoji: i % 4 ? emo(r[2]) : ["🎄", "🎅", "⛄"] });
+    await rpc("confirm_guest", { ...who(r[1]), p_name: r[1], p_emoji: i % 4 ? emo(r[2]) : ["🎄", "🎅", "⛄"] });
   const added = await rpc("mc_add", { p_pass: PASS, p_key: key(skipped[0][1]), p_name: skipped[0][1], p_emoji: [] });
   assert.deepStrictEqual(added.emoji, emo(skipped[0][2]), "a listed late guest gets the suggestion");
   await fails(rpc("mc_add", { p_pass: PASS, p_key: "ai moi", p_name: "Ai Mới", p_emoji: [] }), /chọn đủ 3 emoji/);
@@ -167,7 +179,7 @@ t("full event: confirmations, late guest, absence, a whole game, restart in the 
   m = await mcLoad();
   assert.strictEqual(m.D.players.length, total - 1);
   assert.ok(m.D.waiting.includes(gone.name) || !LIST.some(r => r[1] === gone.name), "back in the not-yet-confirmed list");
-  assert.strictEqual((await rpc("find_guest", { p_key: key(gone.name), p_name: gone.name })).kq !== "da", true, "they can sign up again");
+  assert.strictEqual((await rpc("find_guest", { ...who(gone.name), p_name: gone.name })).kq !== "da", true, "they can sign up again");
   await rpc("mc_remove", { p_pass: PASS, p_key: "khong co ai" });  // removing nobody is harmless
   // the MC chooses who opens the game
   const opener = m.D.players[3];

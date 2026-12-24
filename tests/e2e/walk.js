@@ -39,14 +39,27 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); };
   await p.waitForSelector("[data-a=newcomer]"); await p.screenshot({ path: `${OUT}/g6-notfound.png`, fullPage: true });
   await p.click("[data-a=newcomer]"); for (const x of ["🎅", "🎄", "⛄"]) await p.click(`.pick [data-v='${x}']`);
   await p.click("[data-a=review]"); await p.click("[data-a=send]"); await p.waitForSelector(".result");
+  // two people share a name: the page asks which one
+  const twin = tsv.find(r => /\(/.test(r[1]) && tsv.some(o => o !== r && o[1] === r[1].replace(/\s*\(.*\)/, "")));
+  if (twin) {
+    const plain = twin[1].replace(/\s*\(.*\)/, "");
+    await p.click("[data-a=other]"); await p.fill("#nm", plain); await p.click("button[type=submit]");
+    await p.waitForSelector(".choice"); check((await p.$$(".choice")).length === 2, "shared name shows 2 choices");
+    await p.screenshot({ path: `${OUT}/g7-choose.png`, fullPage: true });
+    await p.click(`.choice[data-v="${twin[1]}"]`); await p.waitForSelector("[data-a=keep]");
+    check((await p.textContent("h1")).includes(twin[1]), "picking the nickname shows that person");
+    await p.click("[data-a=again]");
+  }
   // the first guest again: already confirmed
-  await p.click("[data-a=other]"); await p.fill("#nm", tsv[0][1]); await p.click("button[type=submit]");
+  if (await p.$("[data-a=other]")) await p.click("[data-a=other]");
+  await p.fill("#nm", tsv[0][1]); await p.click("button[type=submit]");
   await p.waitForSelector("text=Bạn đã xác nhận rồi");
   const rows = await (await fetch(BASE + "_registrations")).json();
   check(rows.length === 3 && rows[0].kept === true && rows[1].kept === false && rows[2].note === "Ngoài danh sách", "registrations: " + JSON.stringify(rows));
   // everyone else confirms with the suggestion (straight to the server)
+  const FULL = n => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/[()]/g, " ").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
   const KEY = n => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
-  for (const r of tsv.slice(2, -1)) await fetch(BASE + "rest/v1/rpc/confirm_guest", { method: "POST", headers: { "Content-Type": "application/json", apikey: "local-test-key" }, body: JSON.stringify({ p_key: KEY(r[1]), p_name: r[1], p_emoji: r[2].match(/\p{RI}\p{RI}|\p{Extended_Pictographic}(\p{EMod}|\u{FE0F})?(\u{200D}\p{Extended_Pictographic}(\p{EMod}|\u{FE0F})?)*/gu) }) });
+  for (const r of tsv.slice(2, -1)) await fetch(BASE + "rest/v1/rpc/confirm_guest", { method: "POST", headers: { "Content-Type": "application/json", apikey: "local-test-key" }, body: JSON.stringify({ p_key: FULL(r[1]), p_base: KEY(r[1]), p_exact: true, p_name: r[1], p_emoji: r[2].match(/\p{RI}\p{RI}|\p{Extended_Pictographic}(\p{EMod}|\u{FE0F})?(\u{200D}\p{Extended_Pictographic}(\p{EMod}|\u{FE0F})?)*/gu) }) });
 
   /* ----- demo on a phone ----- */
   p = await phone.newPage(); watch(p);
@@ -83,7 +96,10 @@ const check = (ok, msg) => { if (!ok) fails.push(msg); };
   // the last person on the list confirms on a phone: the lobby must update at once, without polling
   const before = await p.$$eval(".badge", x => x.length);
   const ph = await phone.newPage(); watch(ph);
-  await ph.goto(BASE); await ph.fill("#nm", tsv[tsv.length - 1][1]); await ph.click("button[type=submit]");
+  const lastName = tsv[tsv.length - 1][1];
+  await ph.goto(BASE); await ph.fill("#nm", lastName); await ph.click("button[type=submit]");
+  await ph.waitForSelector("[data-a=keep], .choice");
+  if (await ph.$(".choice")) { await ph.click(`.choice[data-v="${lastName}"]`); }
   await ph.waitForSelector("[data-a=keep]"); await ph.click("[data-a=keep]"); await ph.click("[data-a=send]"); await ph.waitForSelector(".result");
   const t0 = Date.now();
   await p.waitForFunction(n => document.querySelectorAll(".badge").length > n, before, { timeout: 8000 }).catch(() => check(false, "lobby did not update within 8 s"));

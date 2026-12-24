@@ -452,7 +452,7 @@ async function addSubmit() {
   if (add.e.length && add.e.length < 3) { err.textContent = `Cần đủ 3 emoji (còn thiếu ${3 - add.e.length}), hoặc để trống.`; return; }
   err.textContent = "Đang thêm…";
   var r;
-  try { if (busy) return; busy = true; r = await api("mc_add", { p_pass: pass, p_key: GAME.nameKey(name) || GAME.nameAlias(name), p_name: name, p_emoji: add.e }); await load(); }
+  try { if (busy) return; busy = true; r = await api("mc_add", { p_pass: pass, p_key: GAME.fullKey(name), p_base: GAME.nameKey(name) || GAME.fullKey(name), p_name: name, p_emoji: add.e }); await load(); }
   catch (e) { err.textContent = e.message; return; }
   finally { busy = false; }
   var a = r; msg = `Đã thêm ${a.ten}.`; render();

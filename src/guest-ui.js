@@ -43,6 +43,13 @@ function GuestUI(backend, opts) {
     <p class="lead">Nếu bạn chắc chắn tên đúng, bạn vẫn có thể tham gia và tự chọn 3 emoji.</p>
     <div class="acts"><button class="go" data-a="again">${I("edit")} Nhập lại tên</button><button class="btn" data-a="newcomer">Tham gia với tên này</button></div>`;
   }
+  /* Several people share this name: the guest picks theirs. */
+  function screenChoose() {
+    return `${head("Bạn là ai?", "Có nhiều người tên này trong danh sách.")}
+    <div class="choices">${st.options.map(n => `<button class="btn choice" data-a="pickname" data-v="${esc(n)}">${esc(n)}</button>`).join("")}</div>
+    <p class="err" role="status" aria-live="polite">${esc(st.err)}</p>
+    <p class="c"><button class="link" data-a="again">Không có tên bạn? Nhập lại tên</button></p>`;
+  }
   function screenAlready() {
     return `${head("Bạn đã xác nhận rồi", "")}
     <section class="card"><p class="lead" style="margin:0">${esc(st.name)} đã xác nhận tham gia trước đó. Nếu bạn quên mật danh hoặc có nhầm lẫn, hãy hỏi MC.</p></section>
@@ -78,22 +85,26 @@ function GuestUI(backend, opts) {
   }
 
   function render() {
-    var s = { name: screenName, found: screenFound, notfound: screenNotFound, already: screenAlready, pick: screenPick, confirm: screenConfirm, done: screenDone }[st.step];
+    var s = { name: screenName, choose: screenChoose, found: screenFound, notfound: screenNotFound, already: screenAlready, pick: screenPick, confirm: screenConfirm, done: screenDone }[st.step];
     root.innerHTML = s();
     if (opts.onStep) opts.onStep(st.step, st);
   }
 
-  async function find() {
-    var n = root.querySelector("#nm");
-    st.name = n.value.trim().replace(/\s+/g, " ");
-    if (!st.name) { say("Bạn chưa nhập họ tên."); n.focus(); return; }
+  async function find(picked) {
+    if (picked) st.name = picked;
+    else {
+      var n = root.querySelector("#nm");
+      st.name = n.value.trim().replace(/\s+/g, " ");
+      if (!st.name) { say("Bạn chưa nhập họ tên."); n.focus(); return; }
+    }
     st.busy = true; render();
     try {
-      var r = await backend.find(st.name);
+      var r = await backend.find(st.name, !!picked);
       st.busy = false;
       if (r.kq === "co") { st.found = r; st.e = r.emoji.slice(); go(r.emoji.length ? "found" : "pick"); }
       else if (r.kq === "khong") { st.found = null; st.e = []; go("notfound"); }
       else if (r.kq === "da") { st.name = r.ten; go("already"); }
+      else if (r.kq === "chon") { st.options = r.options; go("choose"); }
       else { st.err = "Có nhiều người trùng tên này. Hãy gõ đầy đủ có dấu."; render(); }
     } catch (x) { st.busy = false; st.err = x.message || "Chưa kết nối được. Bạn thử lại nhé."; render(); }
   }
@@ -101,7 +112,7 @@ function GuestUI(backend, opts) {
     if (st.busy) return;
     st.busy = true; st.err = ""; render();
     try {
-      var r = await backend.confirm(st.found ? st.found.ten : st.name, st.e);
+      var r = await backend.confirm(st.found ? st.found.ten : st.name, st.e, !!st.found);
       st.busy = false; st.res = r;
       if (opts.storeKey) try { localStorage.setItem(opts.storeKey, JSON.stringify(r)); } catch (x) {}
       SFX.first();
@@ -115,7 +126,8 @@ function GuestUI(backend, opts) {
   }
 
   var ACT = {
-    keep() { go("confirm"); }, change() { go("pick"); }, review() { if (st.e.length === 3) go("confirm"); },
+    keep() { go("confirm"); },
+    pickname(v) { find(v); }, change() { go("pick"); }, review() { if (st.e.length === 3) go("confirm"); },
     usesug() { st.e = st.found.emoji.slice(); var y = scrollY; render(); scrollTo(0, y); },
     back() { go(st.found && st.found.emoji.join("") === st.e.join("") ? "found" : "pick"); },
     again() { st.found = null; st.e = []; go("name"); var n = root.querySelector("#nm"); if (n) n.focus(); },

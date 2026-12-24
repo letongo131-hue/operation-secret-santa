@@ -15,6 +15,11 @@ create table if not exists suggestions (
   dept  text not null default ''
 );
 create index if not exists suggestions_alias on suggestions (alias);
+-- base = the name without the nickname. Two people may share a base ("Nguyễn Thị Lương" and
+-- "Nguyễn Thị Lương (Leo)"); their keys then include the nickname. Older lists: base = key.
+alter table suggestions add column if not exists base text;
+update suggestions set base = key where base is null;
+create index if not exists suggestions_base on suggestions (base);
 
 -- One row per person who confirmed.
 create table if not exists registrations (
@@ -50,6 +55,12 @@ revoke all on suggestions, registrations, game, settings from anon, authenticate
 
 -- ===== helpers (not callable from the web) =====
 
+drop function if exists find_guest(text, text);
+drop function if exists confirm_guest(text, text, text[]);
+drop function if exists mc_add(text, text, text, text[]);
+drop function if exists oss_register(text, text, text[], text);
+drop function if exists oss_find(text);
+
 create or replace function oss_clean_name(p text) returns text
 language sql immutable set search_path = public as $$
   select left(btrim(regexp_replace(regexp_replace(btrim(coalesce(p, '')), '\s+', ' ', 'g'), '^[=+\-@'' ]+', '')), 60)
@@ -60,18 +71,32 @@ language sql stable security definer set search_path = public as $$
   select coalesce((select state->'game' is not null and state->'game' <> 'null'::jsonb from game where id = 1), false)
 $$;
 
--- Finds one list entry by key, then by nickname. Returns null for none, raises for several.
-create or replace function oss_find(p_key text) returns suggestions
+-- Who on the list is this? p_key: the typed name without accents, nickname included;
+-- p_base: the same without the nickname; p_exact: the person picked their name from a list.
+-- Returns {"one": key}, {"many": [names]} when several people share the name, or {} for nobody.
+create or replace function oss_pick(p_key text, p_base text, p_exact boolean) returns jsonb
 language plpgsql stable security definer set search_path = public as $$
-declare r suggestions; n int;
+declare b text := coalesce(nullif(p_base, ''), p_key); a text; n int; k text; names jsonb;
 begin
-  select * into r from suggestions where key = p_key;
-  if found then return r; end if;
-  select count(*) into n from suggestions where alias = p_key and alias <> '';
-  if n > 1 then raise exception 'Có nhiều người trùng tên này. Hãy gõ đầy đủ họ tên.'; end if;
-  select * into r from suggestions where alias = p_key and alias <> '';
-  if found then return r; end if;
-  return null;
+  if coalesce(p_key, '') = '' then return '{}'; end if;
+  if p_exact then
+    select key into k from suggestions where key = p_key;
+    if k is not null then return jsonb_build_object('one', k); end if;
+  end if;
+  if p_key <> b then                                   -- typed with a nickname
+    select key into k from suggestions where key = p_key;
+    if k is not null then return jsonb_build_object('one', k); end if;
+    a := btrim(substr(p_key, length(b) + 1));
+    select count(*), min(key) into n, k from suggestions where base = b and alias = a and alias <> '';
+    if n = 1 then return jsonb_build_object('one', k); end if;
+  end if;
+  select count(*), min(key), jsonb_agg(name order by name) into n, k, names from suggestions where base = b;
+  if n = 1 then return jsonb_build_object('one', k); end if;
+  if n > 1 then return jsonb_build_object('many', names); end if;
+  select count(*), min(key), jsonb_agg(name order by name) into n, k, names from suggestions where alias = p_key and alias <> '';
+  if n = 1 then return jsonb_build_object('one', k); end if;  -- only the nickname, e.g. "Leo"
+  if n > 1 then return jsonb_build_object('many', names); end if;
+  return '{}';
 end $$;
 
 create or replace function oss_valid_emoji(p text[]) returns boolean
@@ -80,15 +105,17 @@ language sql immutable set search_path = public as $$
      and not exists (select 1 from unnest(p) x where x is null or char_length(x) not between 1 and 24 or x ~ '[<>&"''=+@a-zA-Z]')
 $$;
 
-create or replace function oss_register(p_key text, p_name text, p_emoji text[], p_note text) returns jsonb
+create or replace function oss_register(p_key text, p_base text, p_exact boolean, p_name text, p_emoji text[], p_note text) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare s suggestions; k text; nm text; c int; kept boolean;
+declare s suggestions; pick jsonb; k text; nm text; c int; kept boolean;
 begin
   perform pg_advisory_xact_lock(4242);  -- one confirmation at a time
   nm := oss_clean_name(p_name);
   if nm = '' or coalesce(p_key, '') = '' then raise exception 'Bạn chưa nhập họ tên.'; end if;
   if not oss_valid_emoji(p_emoji) then raise exception 'Bạn cần chọn đủ 3 emoji.'; end if;
-  s := oss_find(p_key);
+  pick := oss_pick(p_key, p_base, p_exact);
+  if pick ? 'many' then raise exception 'Có nhiều người trùng tên này. Hãy chọn đúng tên của bạn.'; end if;
+  if pick ? 'one' then select * into s from suggestions where key = pick->>'one'; end if;
   k := coalesce(s.key, p_key);
   nm := coalesce(s.name, nm);
   if exists (select 1 from registrations where key = k) then
@@ -126,14 +153,17 @@ end $$;
 
 -- ===== guest page =====
 
--- Step 1: the guest types a full name. Returns only this person's suggestion.
-create or replace function find_guest(p_key text, p_name text) returns jsonb
+-- Step 1: the guest types a full name. Returns only this person's suggestion,
+-- or the names to choose from when several people share it ("chon").
+create or replace function find_guest(p_key text, p_name text, p_base text default null, p_exact boolean default false) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare s suggestions; k text;
+declare s suggestions; pick jsonb; k text;
 begin
   if coalesce(p_key, '') = '' then raise exception 'Bạn chưa nhập họ tên.'; end if;
   if oss_started() then raise exception 'Trò chơi đã bắt đầu. Hãy gặp MC để được thêm vào.'; end if;
-  s := oss_find(p_key);
+  pick := oss_pick(p_key, p_base, p_exact);
+  if pick ? 'many' then return jsonb_build_object('kq', 'chon', 'options', pick->'many'); end if;
+  if pick ? 'one' then select * into s from suggestions where key = pick->>'one'; end if;
   k := coalesce(s.key, p_key);
   if exists (select 1 from registrations where key = k) then
     return jsonb_build_object('kq', 'da', 'ten', coalesce(s.name, oss_clean_name(p_name)));
@@ -146,11 +176,11 @@ begin
 end $$;
 
 -- Step 2: the guest confirms taking part, with the suggested or their own emojis.
-create or replace function confirm_guest(p_key text, p_name text, p_emoji text[]) returns jsonb
+create or replace function confirm_guest(p_key text, p_name text, p_emoji text[], p_base text default null, p_exact boolean default false) returns jsonb
 language plpgsql security definer set search_path = public as $$
 begin
   if oss_started() then raise exception 'Trò chơi đã bắt đầu. Hãy gặp MC để được thêm vào.'; end if;
-  return oss_register(p_key, p_name, p_emoji, '');
+  return oss_register(p_key, p_base, p_exact, p_name, p_emoji, '');
 end $$;
 
 -- ===== MC page (every call needs the password) =====
@@ -182,19 +212,21 @@ begin
   return v;
 end $$;
 
--- A late guest added by the MC. Empty emojis = use the suggestion from the list.
-create or replace function mc_add(p_pass text, p_key text, p_name text, p_emoji text[]) returns jsonb
+-- A late guest added by the MC (typed as on the list). Empty emojis = use the suggestion.
+create or replace function mc_add(p_pass text, p_key text, p_name text, p_emoji text[], p_base text default null) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare s suggestions;
+declare s suggestions; pick jsonb;
 begin
   perform oss_check_mc(p_pass);
   if oss_started() then raise exception 'Trò chơi đang diễn ra. Hãy chơi lại từ đầu nếu muốn thêm người.'; end if;
   if coalesce(cardinality(p_emoji), 0) = 0 then
-    s := oss_find(p_key);
+    pick := oss_pick(p_key, p_base, true);
+    if pick ? 'many' then raise exception 'Có nhiều người trùng tên này. Hãy gõ cả biệt danh trong ngoặc, ví dụ: %', pick->'many'->>1; end if;
+    if pick ? 'one' then select * into s from suggestions where key = pick->>'one'; end if;
     if s.key is null or cardinality(s.emoji) <> 3 then raise exception 'Người này không có emoji gợi ý. Hãy chọn đủ 3 emoji.'; end if;
     p_emoji := s.emoji;
   end if;
-  return oss_register(p_key, p_name, p_emoji, 'MC thêm');
+  return oss_register(p_key, p_base, true, p_name, p_emoji, 'MC thêm');
 end $$;
 
 -- Sends a confirmed person back to "not yet confirmed" (they can scan and confirm again).
@@ -209,8 +241,8 @@ end $$;
 
 -- Who may call what: guests (anon) call the guest and MC functions; the helpers stay private.
 revoke execute on all functions in schema public from public, anon, authenticated;
-grant execute on function find_guest(text, text), confirm_guest(text, text, text[]),
-  mc_load(text), mc_save(text, jsonb, int), mc_add(text, text, text, text[]), mc_remove(text, text) to anon, authenticated;
+grant execute on function find_guest(text, text, text, boolean), confirm_guest(text, text, text[], text, boolean),
+  mc_load(text), mc_save(text, jsonb, int), mc_add(text, text, text, text[], text), mc_remove(text, text) to anon, authenticated;
 
 -- ===== MC password: change the text, then run just this line (again whenever you want a new password) =====
 -- update settings set mc_hash = extensions.crypt('DOI-MAT-KHAU-O-DAY', extensions.gen_salt('bf')) where id = 1;

@@ -11,3 +11,5 @@ __pycache__/
 data/danh-sach.tsv
 node_modules/
 supabase/danh-sach.sql
+supabase/sua-*.sql
+supabase/cap-nhat-*.sql

@@ -169,6 +169,8 @@ var GAME = (function () {
       .toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
   }
   function nameKey(t) { return plain(String(t || "").replace(/\([^)]*\)/g, " ")); }
+  /* The whole name with the nickname's words kept: tells apart people who share a name. */
+  function fullKey(t) { return plain(String(t || "").replace(/[()]/g, " ")); }
   function nameAlias(t) { var m = String(t || "").match(/\(([^)]+)\)/); return m ? plain(m[1]) : ""; }
 
   /* Only what the current screen needs. Never the number-to-person mapping,
@@ -212,7 +214,7 @@ var GAME = (function () {
 
   return {
     SHAPES: SHAPES, MOODS: MOODS, CODENAMES: CODENAMES, codename: codename, elfCount: elfCount, elfTurns: elfTurns,
-    nameKey: nameKey, nameAlias: nameAlias, start: start, choose: choose, switchPlayer: switchPlayer, answer: answer, next: next, undo: undo, reset: reset, view: view, shuffle: shuffle
+    nameKey: nameKey, nameAlias: nameAlias, fullKey: fullKey, start: start, choose: choose, switchPlayer: switchPlayer, answer: answer, next: next, undo: undo, reset: reset, view: view, shuffle: shuffle
   };
 })();
 if (typeof module !== "undefined") module.exports = GAME;
